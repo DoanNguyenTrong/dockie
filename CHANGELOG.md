@@ -1,0 +1,46 @@
+# Nhật ký cập nhật
+
+Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/kiichingo/dock-studio/releases).
+
+## 1.0 (30/12/2026)
+
+Bản phát hành đầu tiên.
+
+Gói tải về được thay chiều 30/12/2026: thẻ Nhạc hiện đúng bài đang phát trên Chrome, cửa sổ dừng được giữa cảnh và thú, cầu Rồng phun lửa và phun nước, khói núi lửa vẽ lại. Số bản vẫn là 1.0 nên app không tự cập nhật: nếu bạn đã cài trước đó, hãy tải lại.
+
+**Dock**
+
+- 34 giao diện, chia theo chủ đề: Địa điểm, Thiên nhiên, Đời thường, Lễ Tết, Pixel, Thế giới khác, Nền đơn giản, Chất liệu.
+- Mọi giao diện dùng chung chữ SF Pro.
+- Cầu Rồng Đà Nẵng phun lửa hoặc phun nước ngẫu nhiên. Núi lửa thời tiền sử có cột khói cuộn theo gió.
+- Ba kiểu ẩn hiện: luôn hiện, tự ẩn, hoặc né cửa sổ. Khi luôn hiện, cửa sổ phóng to hoặc xếp chạm đáy dừng lại phía trên dock.
+- Cửa sổ dừng được ngay giữa cảnh và thú: mép dưới khuất sau hàng cây, phong cảnh và thú vẫn nằm trên cửa sổ. Chọn trong Cài đặt, mục Dock, dòng "Cửa sổ dừng ở đâu".
+- Hiện số thông báo trên biểu tượng app. App có thông báo mới thì biểu tượng nhảy, kể cả khi dock đang ẩn.
+- Bấm chuột phải vào app thì ra menu của chính app đó: các cửa sổ, lệnh tạo mới, mở gần đây, nút phát nhạc, và toàn bộ lệnh trên thanh menu.
+- Mở cùng máy, bật tắt trong Cài đặt.
+
+**Tiện ích**
+
+- 10 tiện ích, kéo thả để thêm, đổi chỗ, bỏ. Nhiều thẻ chỉnh được từ 1×1 tới 4×1.
+- Xem và điều khiển bài đang phát từ Spotify, Apple Music, YouTube, YouTube Music, SoundCloud, VLC và nhiều trình phát khác. Spotify và Apple Music có lời bài hát.
+- Chụp màn hình, quay màn hình và ghi âm ngay trên dock.
+
+**Thú nuôi**
+
+- 8 bạn thú, nuôi được ba con một lúc.
+- Sáu trò chơi: ném bóng, cần câu lông vũ, đuổi bướm, bong bóng, trốn tìm và nhảy múa.
+- Đang chơi, cho ăn hay vuốt ve thì dock chờ xong rồi mới ẩn. Không muốn xem nữa thì bấm sang cửa sổ khác.
+
+**Tự động cập nhật**
+
+- App hỏi GitHub vài giờ một lần, tải bản mới, kiểm chữ ký rồi cài lúc bạn không dùng máy. Tắt được trong Cài đặt, mục Chung.
+
+**Cần biết**
+
+- Số thông báo, biểu tượng nhảy, menu của từng app và việc cửa sổ dừng trên dock cần quyền Accessibility.
+- Menu riêng mà app chỉ gửi cho Dock của Apple thì macOS không cho đọc, nên có thể thiếu vài mục so với Dock gốc.
+- Xem bài trên Chrome, Safari, Edge, Brave, Arc: phát nhạc rồi mở thẻ Nhạc, bấm "Cho phép đọc tên bài". Với Firefox, app chỉ thấy tab đang mở.
+- Trên trình duyệt, app không tua được và không có lời bài hát. Mở nhiều tab nhạc cùng lúc thì app có thể đoán nhầm tab.
+- App bỏ qua cửa sổ ẩn danh của Chrome. Safari không cho biết cửa sổ nào là riêng tư, nên bài phát trong đó vẫn hiện.
+- Biểu tượng chỉ nhảy khi app có trên dock và có gắn số đỏ. App chỉ hiện banner thì không.
+- Khi tự cập nhật, app mở lại nên bảng nhớ tạm bị xoá.
