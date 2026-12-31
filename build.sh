@@ -7,7 +7,9 @@ SDK=$(xcrun --sdk macosx --show-sdk-path)
 OUT=~/Library/Caches/dockie-build; mkdir -p $OUT
 APP="$OUT/Dockie.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-xcrun swiftc -sdk "$SDK" -target arm64-apple-macos26.0 -swift-version 5 ${=FAST:--O -wmo} -parse-as-library Sources/*.swift -o "$APP/Contents/MacOS/Dockie"
+tools/tinyasr.sh "$APP/Contents/Resources"
+xcrun swiftc -sdk "$SDK" -target arm64-apple-macos26.0 -swift-version 5 ${=FAST:--O -wmo} -parse-as-library \
+  -import-objc-header build/tinyasr/include/tinyasr.h build/tinyasr/libtinyasr.a Sources/*.swift -o "$APP/Contents/MacOS/Dockie"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
