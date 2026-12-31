@@ -8,7 +8,7 @@
 - Thêm ô tìm kiếm, bộ lọc theo nhóm và hai nút chuyển chủ đề trên cả hai trang Giao diện. Nhấn ⌘F để tìm bằng tiếng Anh hoặc tiếng Việt có dấu hay không dấu.
 - Mặc định hiện dock trên mọi màn hình khi cài mới. Giữ lựa chọn cũ khi nâng cấp. Sửa cách gọi dock ở mép dưới và nhận biết ứng dụng toàn màn hình trên từng màn hình.
 - Bảng ⌘Tab giữ một hàng biểu tượng, có thể hiện số thông báo và tên ứng dụng đang chọn bên dưới. Các cảnh động tuân theo tuỳ chọn Giảm chuyển động của macOS.
-- Giao diện ⌘Tab cần quyền Trợ năng. macOS vẫn xử lý phím tắt, thao tác bấm chuột và thứ tự ứng dụng. Dockie xuất hiện trong bảng này khi bạn mở Cài đặt hoặc màn hình chào.
+- Giao diện ⌘Tab cần quyền Trợ năng. Bảng co giãn theo cỡ biểu tượng. Dockie xử lý phím tắt và các cú bấm trên bảng thu gọn từ 56 đến 127 pt. Ở 128 pt, macOS xử lý việc chuyển ứng dụng. Dockie xuất hiện trong bảng này khi bạn mở Cài đặt hoặc màn hình chào.
 - Chuyển ghi âm thành văn bản ngay trên Mac với Telegram TinyASR đi kèm hoặc Apple Speech. Chọn ngôn ngữ nói, xem và sao chép lời ngay khi đang ghi. Dockie lưu bản chép lời hoàn chỉnh sau khi dừng.
 - Thêm tuỳ chọn **Tự nhận diện** ngôn ngữ nói bằng TinyLID ngay trên máy.
 - Tắt **Lưu âm thanh** để chỉ lấy văn bản hoặc bấm **Bỏ âm thanh** trong lúc ghi bằng Dockie để dừng và xoá tệp đang ghi.

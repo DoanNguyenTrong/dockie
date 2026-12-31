@@ -34,9 +34,14 @@ Click **Browse** to open the gallery or press **⌘F** to search. Try a name, a 
 - **Dock** starts on. If Dockie was replacing the macOS Dock, turning this off restores it. Turning it back on reapplies your replacement preference.
 - **App Switcher** starts off. Turn it on to style the full Command+Tab panel, even when the dock is off. Its notification badges are independent of the dock’s badges.
 
-Enable Dockie in **System Settings → Privacy & Security → Accessibility** so it can read the app names, button positions and current selection. The switcher needs no Screen Recording access. If you leave Accessibility off or Dockie can’t match the apps in the switcher, the standard macOS panel stays visible.
+Enable Dockie in **System Settings → Privacy & Security → Accessibility**. The switcher needs no Screen Recording access. If Accessibility is off, macOS shows its standard switcher.
 
-Hold Command and press Tab to switch apps as usual. macOS keeps control of app order, keyboard shortcuts and clicks. The icons stay in a single row. Turn on **Show selected app name** to see the name below the selected icon. **Icon size** sets its maximum width, from 56 to 128 points. **Magnify selection** makes the other icons smaller. Dockie fits the row to the space macOS provides. Animated themes follow the macOS **Reduce Motion** setting.
+Drag **Icon size** in **Appearance → App Switcher** to resize the icons, gaps and panel together. The row shrinks further when necessary to fit the display. **Magnify selection** makes the other icons smaller. **Show selected app name** places the name under the selected icon. Animated themes follow the macOS **Reduce Motion** setting.
+
+- At **128 pt**, Dockie follows the native switcher. macOS controls app order, shortcuts and clicks.
+- At **56–127 pt**, Dockie handles Command+Tab and displays a compact row on the screen containing the pointer. Dockie remembers recent app activations in memory while the switcher is enabled. The initial order can differ from macOS. If Dockie cannot handle the shortcut, the native panel size remains in use.
+
+Hold Command and press Tab to advance or Shift+Tab to go back. Release Command or click an icon to switch. Press Escape to cancel.
 
 On the first launch after upgrading, Dockie copies your previous switcher appearance from the dock. You can then change either page independently.
 
@@ -103,6 +108,9 @@ Tests/run.sh Tests/LiveAudioTests.swift
 Tests/run.sh Tests/LiveTinyASRTests.swift
 Tests/run.sh Tests/LiveAppleSpeechTests.swift
 Tests/QuickAccess.sh
+Tests/run.sh Tests/SwitcherLayoutTests.swift
+Tests/run.sh Tests/SwitcherOrderTests.swift
+Tests/run.sh Tests/CompactSwitcherTests.swift
 Tests/run.sh Tests/VoicePanelTests.swift
 ```
 

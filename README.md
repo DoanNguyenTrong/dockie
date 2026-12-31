@@ -25,11 +25,13 @@ Open **Settings** from the Dockie menu bar icon, even when both the dock and swi
 | --- | --- |
 | **General** | Choose the language, login behavior, display placement, dock visibility and updates. |
 | **Appearance → Dock** | Pick a theme, change icon size and hover magnification, show names and pets, or turn off the dock. |
-| **Appearance → App Switcher** | Enable the ⌘Tab theme and choose its own icon size, magnification, badges and selected app name. Grant Accessibility so Dockie can follow the selection. macOS handles shortcuts and clicks. |
+| **Appearance → App Switcher** | Enable the ⌘Tab theme and choose its own icon size, magnification, badges and selected app name. Grant Accessibility to use the themed switcher. |
 | **Widgets** | See **In Use** in dock order and choose new widgets from **Available**. Each workspace has its own selection. The optional AI Usage widget reads usage limits through installed Claude Code and Codex tools. |
 | **Recordings** | Choose Telegram TinyASR or Apple Speech. Switch models and languages in the widget, or choose **Auto-detect**. Copy the text as you speak. |
 
 On either Appearance page, click **Browse** or press **⌘F**. Search in English or Vietnamese, with or without accents. Filter by category, click a preview or use the arrows to cycle through matches. Each page remembers its own theme.
+
+The **App Switcher → Icon size** slider resizes the whole row. At **128 pt**, macOS handles ⌘Tab. At **56–127 pt**, Dockie handles the shortcut and clicks on the smaller row. Release Command to switch, or press Escape to cancel.
 
 For an external monitor, enable **General → Show on all displays**. New installations turn this on by default. If the dock is hidden, move the pointer to the bottom center of that screen.
 
@@ -60,7 +62,7 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 - Để dùng dock trên màn hình ngoài, bật **Chung → Hiện trên mọi màn hình**. Tuỳ chọn này mặc định bật khi cài mới. Khi dock ẩn, đưa con trỏ đến giữa mép dưới màn hình đó.
 - **Trình chuyển ứng dụng** mặc định tắt. Bật tính năng này và cấp quyền **Trợ năng** cho Dockie để dùng giao diện đã chọn cho ⌘Tab, kể cả khi tắt dock. Các biểu tượng nằm trên một hàng. Bạn có thể hiện tên ứng dụng đang chọn bên dưới, phóng to biểu tượng đó và bật số thông báo riêng cho bảng ⌘Tab. Các cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
 
-  macOS vẫn sắp xếp ứng dụng, xử lý phím tắt và nhận các cú bấm chuột. Nếu chưa có quyền Trợ năng hoặc Dockie không nhận diện được đầy đủ các ứng dụng, bảng ⌘Tab mặc định vẫn hiện. Dockie có mặt trong bảng này khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
+  **Cỡ biểu tượng** thay đổi cả chiều rộng và chiều cao của bảng. Ở 128 pt, macOS xử lý ⌘Tab. Từ 56 đến 127 pt, Dockie sắp xếp ứng dụng theo lần dùng gần nhất và xử lý phím tắt, thao tác bấm trên bảng thu gọn. Thả Command để chuyển ứng dụng hoặc nhấn Escape để huỷ. Nếu chưa cấp quyền Trợ năng, macOS dùng bảng mặc định. Dockie có mặt trong bảng này khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
 
 - **Tiện ích** — Mục **Đang dùng** theo thứ tự trên dock của không gian hiện tại. Mục **Có thể thêm** chứa các tiện ích còn lại. Bấm **Thêm** hoặc **Bỏ** để chuyển tiện ích giữa hai mục.
 - **Ghi âm** — Trong **Cài đặt → Ghi âm**, chọn mô hình và ngôn ngữ nói. Telegram TinyASR có sẵn tiếng Việt, Anh, Tây Ban Nha, Ý và Bồ Đào Nha. Apple Speech dùng các ngôn ngữ macOS hỗ trợ. Chọn **Tải về** nếu máy chưa có ngôn ngữ đó.
@@ -88,7 +90,7 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy. Giao diện
 
 | Quyền | Dùng để |
 |---|---|
-| Accessibility | Đọc tên ứng dụng, vị trí các nút và lựa chọn hiện tại trong bảng ⌘Tab, hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
+| Accessibility | Xử lý ⌘Tab ở chế độ thu gọn, đọc tên và vị trí ứng dụng ở cỡ đầy đủ, hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
 | Screen Recording | Chụp, quay màn hình, ghi tiếng của máy |
 | Microphone | Ghi âm, quay video kèm tiếng |
 | Calendar | Hiện sự kiện kế tiếp |

@@ -67,6 +67,7 @@ import SwiftUI
                           frame: CGRect(x: 24 + 62 * i, y: 24, width: 56, height: 56))
         }
         try checkAppearance(entries, compact: compact, saveTo: save ? folder : nil)
+        try checkPanelSizes(entries, saveTo: save ? folder : nil)
         print("Passed animation, selection, single-app and compact layout tests.")
     }
 
@@ -133,12 +134,36 @@ import SwiftUI
         let fitted = render(.ben, entries: compact, selected: compact.count - 1, appearance: options)
         precondition(different(fitted, crowded) == 0, "A large icon overflowed a compact native button")
         if let folder {
-            for (name, image) in [("small", minimum), ("large", maximum), ("compact", crowded), ("uniform", uniform)] {
+            for (name, image) in [("compact", crowded), ("uniform", uniform)] {
                 let output = folder.appendingPathComponent("switcher-\(name).png")
                 try image.representation(using: .png, properties: [:])!.write(to: output)
             }
         }
         print("Passed independent appearance, icon limits, magnification, caption, badge and boat tests.")
+    }
+
+    private static func checkPanelSizes(_ apps: [SwitcherEntry], saveTo folder: URL?) throws {
+        var previous = CGSize.zero
+        for (name, points) in [("small", 56.0), ("medium", 92.0), ("large", 128.0)] {
+            let appearance = SwitcherAppearance(theme: .dienbien, iconSize: points)
+            let layout = SwitcherLayout(count: apps.count, appearance: appearance, maxWidth: 1600)
+            let entries = apps.enumerated().map { i, app in
+                SwitcherEntry(name: app.name, icon: app.icon, badge: app.badge, frame: layout.frame(at: i))
+            }
+            let view = AppSwitcherView(size: layout.size, theme: Theme.all[.dienbien]!, entries: entries,
+                                       selected: 1, time: 0.25, appearance: appearance)
+            guard let image = ImageRenderer(content: view).cgImage else { preconditionFailure("Missing row") }
+            let actual = CGSize(width: image.width, height: image.height)
+            precondition(actual.width > previous.width && actual.height > previous.height)
+            precondition(abs(actual.width - layout.size.width - 8) <= 1)
+            precondition(abs(actual.height - layout.size.height - Scene.head - 8) <= 1)
+            previous = actual
+            if let folder {
+                let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+                try png.write(to: folder.appendingPathComponent("switcher-\(name).png"))
+            }
+        }
+        print("Passed rendered switcher resizing at 56, 92 and 128 pt.")
     }
 
     private static func sampleApps() -> [SwitcherEntry] {
