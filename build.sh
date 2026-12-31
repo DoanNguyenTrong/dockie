@@ -53,7 +53,23 @@ ID=${SIGN_ID:-$(security find-identity -v -p codesigning | awk '/Apple Developme
 codesign --force --timestamp=none --sign "${ID:--}" "$APP"
 echo "Xong: $APP"
 if [[ $1 == install ]]; then
-  pkill -f '^/Applications/Dockie\.app/Contents/MacOS/Dockie$' || true   # Dockie tự trả Dock rồi thoát
-  sleep 3; D="/Applications/Dockie.app"; rm -rf "$D"; ditto "$APP" "$D"; open "$D"
+  D="/Applications/Dockie.app"
+  codesign --verify --strict --deep "$APP"
+  # Sau khi cấp quyền ghi màn hình, Dockie có thể chạy với --panel capture.
+  # Đợi ứng dụng lưu xong bản ghi và văn bản trước khi thay gói. Để --guard tự thoát.
+  running='^/Applications/Dockie\.app/Contents/MacOS/Dockie( --panel [[:alnum:]]+)?$'
+  if pgrep -f "$running" >/dev/null; then
+    pkill -TERM -f "$running"
+    while pgrep -f "$running" >/dev/null; do sleep 0.25; done
+  fi
+  backup=$(mktemp -d "$OUT/.install.XXXXXX")
+  if [[ -e "$D" ]]; then mv "$D" "$backup/Dockie.app"; fi
+  if ! ditto "$APP" "$D" || ! codesign --verify --strict --deep "$D" || ! open "$D"; then
+    if [[ -e "$D" ]]; then mv "$D" "$backup/incomplete"; fi
+    if [[ -e "$backup/Dockie.app" ]]; then mv "$backup/Dockie.app" "$D"; open "$D"; fi
+    exit 1
+  fi
+  if [[ -e "$backup/Dockie.app" ]]; then trash "$backup/Dockie.app"; fi
+  rmdir "$backup"
   echo "Đã cài vào /Applications/Dockie.app"
 fi
