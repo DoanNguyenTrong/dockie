@@ -138,7 +138,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if args.contains("--relaunch-test") { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.relaunch("capture") } }
         if let i = args.firstIndex(of: "--panel"), args.count > i + 1, let k = WidgetKind(rawValue: args[i + 1]) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.show(k) } }
         let env = ProcessInfo.processInfo.environment
-        if env["BEN_UPDATE"] != nil { Task { @MainActor in let u = Updater.shared; print("BAN", Updater.current, "tu cai:", u.canInstall); await u.check(); print("HOI", u.step); await u.load(); print("TAI", u.step); fflush(stdout); if env["BEN_UPDATE"] == "cai" { u.install() } else { exit(0) } } }
         if let t = env["BEN_SNDTEST"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.soundTest(t) } }
         if let id = env["BEN_MOUSE"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let c = self.docks.first, let s = c.slot(id: id) { c.pointer(NSPoint(x: c.panel.frame.minX + s.x + s.w / 2, y: Double(c.panel.frame.minY) + 35)) } } }
         if env["BEN_LOG"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { for w in NSApp.windows where w.isVisible && w.frame.height > 60 { print("WIN", w.windowNumber, w.title); fflush(stdout) } } }
@@ -269,8 +268,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Popup.shared.close()
         if let t { nav.tab = t }
         if settings == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.title = tr("Cài đặt Dockie", "Dockie Settings"); w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 832, height: 666), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.title = tr("Cài đặt Dockie", "Dockie Settings"); w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 832, height: 666))
             w.isReleasedWhenClosed = false; w.delegate = self; w.center(); settings = w
         }
         Arranger.shared.editing = nav.tab == .widgets
@@ -444,7 +443,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("Nhảy xong biểu tượng về chỗ cũ", { c.calm(Store.finder) }, { c.state.bounce.isEmpty }),
             ("Tự ẩn: chạm mép dưới thì hiện", { c.pointer(edge) }, { !c.hiddenNow }),
             ("Tự ẩn: rời chuột thì ẩn", { c.pointer(far) }, { c.hiddenNow }),
-            ("Tự ẩn: mở Cài đặt mục Dock vẫn ẩn", { self.pretendActive = true; self.openSettings(.dock) }, { c.hiddenNow }),
+            ("Tự ẩn: mở Cài đặt mục Chung vẫn ẩn", { self.pretendActive = true; self.openSettings(.general) }, { c.hiddenNow }),
             ("Chọn giao diện thì dock hiện", { self.nav.tab = .look }, { !c.hiddenNow }),
             ("Chuyển mục khác thì ẩn lại", { self.nav.tab = .general }, { c.hiddenNow }),
             ("Sắp xếp tiện ích thì dock hiện", { self.nav.tab = .widgets }, { !c.hiddenNow }),
@@ -469,7 +468,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("Né: vẫn gọi lên được từ mép dưới", { c.pointer(edge) }, { !c.hiddenNow }),
             ("Né: rời chuột thì ẩn lại", { c.pointer(far) }, { c.hiddenNow }),
             ("Né: dời cửa sổ đi thì hiện", { low(f.midY) }, { !c.hiddenNow }),
-            ("Né: cửa sổ Cài đặt của app cũng né", { t.orderOut(nil); self.openSettings(.dock); self.settings?.setFrameOrigin(NSPoint(x: f.midX - 380, y: f.minY + 10)) }, { c.hiddenNow }),
+            ("Né: cửa sổ Cài đặt của app cũng né", { t.orderOut(nil); self.openSettings(.general); self.settings?.setFrameOrigin(NSPoint(x: f.midX - 380, y: f.minY + 10)) }, { c.hiddenNow }),
             ("Luôn hiện: có cửa sổ đè vẫn hiện", { s.config.hideMode = .always }, { !c.hiddenNow }),
             ("Hình thú được vẽ lại liên tục", { PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần trong 1,3 giây"); return PetLayer.draws > 50 }),
             ("Hình thú được vẽ lại ở giao diện không có cảnh động", { s.config.theme = .kinh; PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần"); return PetLayer.draws > 50 }),
@@ -558,7 +557,7 @@ extension AppDelegate: NSMenuDelegate {
         for w in s.config.workspaces { m.act(w.displayName, w.symbol) { s.config.current = w.id }.state = w.id == s.config.current ? .on : .off }
         m.addItem(.separator())
         if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show Pets") : tr("Ẩn thú", "Hide Pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
-        if Updater.shared.step == .ready { m.act(tr("Cài bản \(Updater.shared.release?.version ?? "") và mở lại", "Install \(Updater.shared.release?.version ?? "") and Relaunch"), "arrow.down.circle") { Updater.shared.install() } }
+        if Updater.shared.step == .ready, Updater.shared.installBlockedReason == nil { m.act(tr("Cài bản \(Updater.shared.release?.version ?? "") và mở lại", "Install \(Updater.shared.release?.version ?? "") and Relaunch"), "arrow.down.circle") { Updater.shared.install() } }
         m.act(tr("Ghi âm và văn bản…", "Recordings and Transcripts…"), "waveform") { self.openSettings(.recordings) }
         m.act(tr("Cài đặt…", "Settings…"), "gearshape") { self.openSettings() }.keyEquivalent = ","
         m.act(tr("Thoát Dockie", "Quit Dockie"), "power") { NSApp.terminate(nil) }.keyEquivalent = "q"

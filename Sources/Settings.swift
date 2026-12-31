@@ -1,45 +1,92 @@
 import AppKit
 import SwiftUI
 
-enum Tab: String, CaseIterable, Identifiable { case look, dock, widgets, workspaces, recordings, general
+enum Tab: String, CaseIterable, Identifiable {
+    case general, look, switcher, widgets, workspaces, recordings
     var id: String { rawValue }
-    var title: String { switch self { case .look: tr("Giao diện", "Appearance"); case .dock: "Dock"; case .widgets: tr("Tiện ích", "Widgets"); case .workspaces: tr("Không gian", "Workspaces"); case .recordings: WidgetKind.voice.title; case .general: tr("Chung", "General") } }
-    var symbol: String { switch self { case .look: "paintpalette"; case .dock: "dock.rectangle"; case .widgets: "square.grid.2x2"; case .workspaces: "square.stack"; case .recordings: "waveform"; case .general: "gearshape" } }
+    var title: String {
+        switch self {
+        case .general: tr("Chung", "General")
+        case .look: "Dock"
+        case .switcher: tr("Trình chuyển ứng dụng", "App Switcher")
+        case .widgets: tr("Tiện ích", "Widgets")
+        case .workspaces: tr("Không gian", "Workspaces")
+        case .recordings: WidgetKind.voice.title
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .look: "dock.rectangle"
+        case .switcher: "macwindow.on.rectangle"
+        case .widgets: "square.grid.2x2"
+        case .workspaces: "square.stack"
+        case .recordings: "waveform"
+        }
+    }
 }
-@Observable final class SettingsNav { var tab: Tab? = .look }
+@Observable final class SettingsNav { var tab: Tab? = .general }
 
 struct SettingsView: View {
     @Bindable var nav: SettingsNav
+    private func row(_ tab: Tab) -> some View {
+        Label(tab.title, systemImage: tab.symbol).lineLimit(1).minimumScaleFactor(0.85).tag(tab)
+    }
+
     var body: some View {
         NavigationSplitView {
-            List(Tab.allCases, selection: $nav.tab) { Label($0.title, systemImage: $0.symbol).tag($0) }.navigationSplitViewColumnWidth(170)
+            List(selection: $nav.tab) {
+                row(.general)
+                Section(tr("Giao diện", "Appearance")) {
+                    row(.look)
+                    row(.switcher)
+                }
+                Section(tr("Tính năng", "Features")) {
+                    row(.widgets)
+                    row(.workspaces)
+                    row(.recordings)
+                }
+            }.navigationSplitViewColumnWidth(min: 200, ideal: 228, max: 260)
         } detail: {
-            Group { switch nav.tab ?? .look { case .look: LookTab(); case .dock: DockTab(); case .widgets: WidgetTab(); case .workspaces: WorkspaceTab(); case .recordings: RecordingsTab(); case .general: GeneralTab() } }
-                .formStyle(.grouped).navigationTitle((nav.tab ?? .look).title)
-        }.frame(minWidth: 720, minHeight: 520)
+            Group {
+                switch nav.tab ?? .general {
+                case .general: GeneralTab()
+                case .look: LookTab(isSwitcher: false)
+                case .switcher: LookTab(isSwitcher: true)
+                case .widgets: WidgetTab()
+                case .workspaces: WorkspaceTab()
+                case .recordings: RecordingsTab()
+                }
+            }.formStyle(.grouped).navigationTitle((nav.tab ?? .general).title)
+        }.frame(minWidth: 760, minHeight: 540)
             .environment(\.locale, AppLanguage.current.locale)
     }
 }
 
 struct ThemeSwatch: View {
     var id: ThemeID; var selected: Bool
+    var isSwitcher = false
     var body: some View {
         let t = Theme.all[id]!, k = 0.86, W = 212.0, H = 56.0
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
                 LinearGradient(colors: [Color(hex: 0xC3D0D6), Color(hex: 0x8FA3AD)], startPoint: .top, endPoint: .bottom)
-                ZStack(alignment: .bottomLeading) {
-                    DockStrip(id: id, W: W, H: H, k: k)
-                    HStack(spacing: 7) {
-                        ForEach(Array(Store.shared.ws.apps.prefix(3)), id: \.self) { p in
-                            let i = Apps.shared.icon(p)
-                            Image(nsImage: t.pixel ? Apps.shared.pixelated(i) : i).resizable().interpolation(t.pixel ? .none : .high).saturation(t.icon == .mono ? 0 : 1).frame(width: 32, height: 32)
-                        }
-                        let l = t.look(.clock)
-                        Text(VN.time(Date())).font(.system(size: 15, weight: .semibold)).foregroundStyle(id == .kinh ? .black : l.ink)
-                            .frame(width: 64, height: 40).background { TileBack(theme: t, look: l, kind: .clock, k: 0.8, hovered: false) }
-                    }.frame(width: W, height: H)
-                }.padding(.top, id == .ben ? 25 : [.kinh, .kinhtrong, .suong].contains(id) ? 35 : -20)
+                if isSwitcher {
+                    SwitcherPreview(settings: SwitcherAppearance(theme: id), thumbnail: true)
+                } else {
+                    ZStack(alignment: .bottomLeading) {
+                        DockStrip(id: id, W: W, H: H, k: k)
+                        HStack(spacing: 7) {
+                            ForEach(Array(Store.shared.ws.apps.prefix(3)), id: \.self) { p in
+                                let i = Apps.shared.icon(p)
+                                Image(nsImage: t.pixel ? Apps.shared.pixelated(i) : i).resizable().interpolation(t.pixel ? .none : .high).saturation(t.icon == .mono ? 0 : 1).frame(width: 32, height: 32)
+                            }
+                            let l = t.look(.clock)
+                            Text(VN.time(Date())).font(.system(size: 15, weight: .semibold)).foregroundStyle(id == .kinh ? .black : l.ink)
+                                .frame(width: 64, height: 40).background { TileBack(theme: t, look: l, kind: .clock, k: 0.8, hovered: false) }
+                        }.frame(width: W, height: H)
+                    }.padding(.top, id == .ben ? 25 : [.kinh, .kinhtrong, .suong].contains(id) ? 35 : -20)
+                }
             }.frame(height: 118).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Color.accentColor : .primary.opacity(0.1), lineWidth: selected ? 3 : 1))
             VStack(alignment: .leading, spacing: 1) { Text(t.name).font(.system(size: 13, weight: .semibold)); Text(t.note).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(2) }
@@ -48,30 +95,26 @@ struct ThemeSwatch: View {
 }
 struct ThemeGrid: View {
     var ids: [ThemeID]
+    @Binding var selection: ThemeID
+    var isSwitcher = false
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
             ForEach(ids) { t in
-                Button { Store.shared.config.theme = t } label: { ThemeSwatch(id: t, selected: Store.shared.config.theme == t) }.buttonStyle(.plain)
-                    .accessibilityLabel(Theme.all[t]!.name).accessibilityAddTraits(Store.shared.config.theme == t ? .isSelected : [])
+                Button { selection = t } label: { ThemeSwatch(id: t, selected: selection == t, isSwitcher: isSwitcher) }.buttonStyle(.plain)
+                    .accessibilityLabel(Theme.all[t]!.name).accessibilityAddTraits(selection == t ? .isSelected : [])
             }
         }
     }
 }
 
-private struct InterfaceSection: View {
+private struct SwitcherToggle: View {
     @Bindable var store = Store.shared
-
     var body: some View {
         Section {
-            Toggle(isOn: $store.config.dockEnabled) {
-                Label("Dock", systemImage: "dock.rectangle")
-                Text(tr("Hiện thanh Dockie với ứng dụng, tiện ích và thú nuôi.",
-                        "Show Dockie with your apps, widgets and pets."))
-            }
             Toggle(isOn: $store.config.quickAccessEnabled) {
-                Label(tr("Trình chuyển ứng dụng", "App Switcher"), systemImage: "macwindow.on.rectangle")
-                Text(tr("Dùng giao diện và hiệu ứng chuyển động của dock khi chuyển ứng dụng bằng ⌘Tab.",
-                        "Use the dock’s theme and animations when switching apps with ⌘Tab."))
+                Text(tr("Bật trình chuyển ứng dụng", "Enable App Switcher"))
+                Text(tr("Dùng giao diện này khi nhấn ⌘Tab. macOS vẫn điều khiển việc chuyển ứng dụng.",
+                        "Use this appearance for ⌘Tab. macOS handles app switching."))
             }
             if store.config.quickAccessEnabled {
                 TimelineView(.periodic(from: .now, by: 2)) { _ in
@@ -92,29 +135,82 @@ private struct InterfaceSection: View {
                     }
                 }
             }
-        } footer: {
-            if !store.config.dockEnabled {
-                Text(tr("Mở Cài đặt từ biểu tượng Dockie trên thanh menu để bật lại dock.",
-                        "Use the Dockie menu bar icon to open Settings and turn the dock back on."))
-            }
         }
     }
 }
 
 struct LookTab: View {
+    let isSwitcher: Bool
     @Bindable var s = Store.shared
+
     var body: some View {
+        let theme = isSwitcher ? $s.config.switcher.theme : $s.config.theme
+        let size = isSwitcher ? $s.config.switcher.iconSize : $s.config.iconSize
+        let magnify = isSwitcher ? $s.config.switcher.magnify : $s.config.magnify
+        let magnifyOn = isSwitcher ? $s.config.switcher.magnifyOn : $s.config.magnifyOn
         Form {
-            InterfaceSection()
-            if s.config.theme == .ben { Section { Toggle(isOn: $s.config.showBoat) { Text(tr("Thuyền trên mặt nước", "Boat on the river")); Text(tr("Trôi từ trái sang phải trong một ngày. Khi hẹn giờ tập trung, thuyền đi theo phiên.", "The boat crosses the river over the course of a day. During a focus session it tracks the timer.")) } } }
+            if isSwitcher {
+                SwitcherToggle()
+            } else {
+                Section {
+                    Toggle(isOn: $s.config.dockEnabled) {
+                        Text(tr("Bật Dock", "Enable Dock"))
+                        Text(tr("Hiện thanh Dockie với ứng dụng, tiện ích và thú nuôi.",
+                                "Show Dockie with your apps, widgets and pets."))
+                    }
+                } footer: {
+                    if !s.config.dockEnabled {
+                        Text(tr("Mở Cài đặt từ biểu tượng Dockie trên thanh menu để bật lại dock.",
+                                "Use the Dockie menu bar icon to open Settings and turn the dock back on."))
+                    }
+                }
+            }
             Section {
-                LabeledContent(tr("Cỡ biểu tượng", "Icon size")) { HStack { Slider(value: $s.config.iconSize, in: 32...72); Text("\(Int(s.config.iconSize)) pt").monospacedDigit().frame(width: 48, alignment: .trailing) } }
-                Toggle(tr("Phóng to khi rê chuột", "Magnify on hover"), isOn: $s.config.magnifyOn)
-                if s.config.magnifyOn { LabeledContent(tr("Mức phóng to", "Magnification")) { HStack { Slider(value: $s.config.magnify, in: 1.1...2); Text("\(Int(s.config.magnify * 100))%").monospacedDigit().frame(width: 48, alignment: .trailing) } } }
-                Toggle(tr("Hiện thú nuôi trên dock", "Show pets on the dock"), isOn: Binding(get: { !Pets.shared.hidden }, set: { Pets.shared.hidden = !$0 }))
-                Toggle(tr("Hiện tên khi rê chuột", "Show names on hover"), isOn: $s.config.showLabels)
-            } footer: { Text(tr("Nếu dock dài hơn màn hình, Dockie tự thu nhỏ biểu tượng cho vừa.", "Dockie shrinks icons to fit the screen when needed.")) }
-            ForEach(ThemeGroup.allCases) { g in Section(g.title) { ThemeGrid(ids: g.ids).padding(.vertical, 6) } }
+                Picker(tr("Chủ đề", "Theme"), selection: theme) {
+                    ForEach(ThemeGroup.allCases) { group in
+                        Section(group.title) {
+                            ForEach(group.ids) { id in Text(Theme.all[id]!.name).tag(id) }
+                        }
+                    }
+                }.pickerStyle(.menu)
+                AppearancePreview(isSwitcher: isSwitcher)
+                LabeledContent(tr("Cỡ biểu tượng", "Icon size")) {
+                    HStack {
+                        Slider(value: size, in: isSwitcher ? 56...128 : 32...72, step: 1)
+                        Text("\(Int(size.wrappedValue)) pt").monospacedDigit().frame(width: 52, alignment: .trailing)
+                    }
+                }
+                Toggle(isSwitcher ? tr("Phóng to ứng dụng được chọn", "Magnify selection") : tr("Phóng to khi rê chuột", "Magnify on hover"),
+                       isOn: magnifyOn)
+                if magnifyOn.wrappedValue {
+                    LabeledContent(tr("Mức phóng to", "Magnification")) {
+                        HStack {
+                            Slider(value: magnify, in: 1.1...2, step: 0.05)
+                            Text("\(Int((magnify.wrappedValue * 100).rounded()))%").monospacedDigit().frame(width: 52, alignment: .trailing)
+                        }
+                    }
+                }
+                if isSwitcher {
+                    Toggle(tr("Hiện tên ứng dụng được chọn", "Show selected app name"), isOn: $s.config.switcher.showLabels)
+                    Toggle(tr("Hiện số thông báo", "Show notification badges"), isOn: $s.config.switcher.badges)
+                } else {
+                    Toggle(tr("Hiện tên khi rê chuột", "Show names on hover"), isOn: $s.config.showLabels)
+                    Toggle(tr("Hiện thú nuôi trên dock", "Show pets on the dock"), isOn: Binding(get: { !Pets.shared.hidden }, set: { Pets.shared.hidden = !$0 }))
+                }
+                if theme.wrappedValue == .ben {
+                    Toggle(tr("Thuyền trên mặt nước", "Boat on the river"), isOn: isSwitcher ? $s.config.switcher.showBoat : $s.config.showBoat)
+                }
+            } footer: {
+                if isSwitcher {
+                    Text(tr("Cỡ biểu tượng áp dụng cho ứng dụng được chọn. Dockie tự thu nhỏ để khớp với vị trí bấm của macOS.",
+                            "Icon size sets the maximum for the selected app. Icons shrink to fit the macOS click targets."))
+                } else {
+                    Text(tr("Nếu dock dài hơn màn hình, Dockie tự thu nhỏ biểu tượng cho vừa.", "Dockie shrinks icons to fit the screen when needed."))
+                }
+            }
+            ForEach(ThemeGroup.allCases) { g in
+                Section(g.title) { ThemeGrid(ids: g.ids, selection: theme, isSwitcher: isSwitcher).padding(.vertical, 6) }
+            }
         }
     }
 }
@@ -140,18 +236,18 @@ struct RoomRow: View {
     private func ask() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
 }
 
-struct DockTab: View {
+private struct DockBehaviorSections: View {
     @Bindable var s = Store.shared
     var body: some View {
-        Form {
-            Section { ReplaceToggle(); LoginToggle() }
-            Section {
+        Group {
+            Section("Dock") {
+                ReplaceToggle()
                 Picker(selection: $s.config.hideMode) { ForEach(HideMode.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text(tr("Ẩn hiện", "Visibility")); Text(s.config.hideMode.detail) }
                 if s.config.hideMode == .always { RoomRow() }
                 Toggle(tr("Hiện trên mọi màn hình", "Show on all displays"), isOn: $s.config.allScreens)
                 Toggle(tr("Hiện ứng dụng đang mở chưa ghim", "Show unpinned running apps"), isOn: $s.config.showOtherRunning)
             }
-            Section {
+            Section(tr("Thông báo trên Dock", "Dock notifications")) {
                 Toggle(isOn: Binding(get: { s.config.badges }, set: { v in
                     s.config.badges = v
                     if v && !AXIsProcessTrusted() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
@@ -224,6 +320,7 @@ struct GeneralTab: View {
     var body: some View {
         Form {
             Section { LanguagePicker(); LoginToggle() }
+            DockBehaviorSections()
             UpdateSection()
             Section(tr("Dữ liệu ra ngoài máy", "Network access")) {
                 LabeledContent(tr("Thời tiết", "Weather"), value: tr("Gửi toạ độ thành phố tới Open-Meteo", "Sends city coordinates to Open-Meteo"))
@@ -238,6 +335,7 @@ struct GeneralTab: View {
 }
 
 struct WelcomeView: View {
+    @Bindable var store = Store.shared
     var done: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -249,7 +347,7 @@ struct WelcomeView: View {
                 }
                 Text(tr("Ứng dụng trong Dock của bạn đã có sẵn ở đây. Chọn một giao diện để bắt đầu.", "Your Dock apps are already here. Pick a theme to get started.")).font(.system(size: 14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            ThemeGrid(ids: Theme.featured)
+            ThemeGrid(ids: Theme.featured, selection: $store.config.theme)
             ReplaceToggle().toggleStyle(.switch).padding(14).background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
             HStack { Text(tr("Còn \(Theme.list.count - Theme.featured.count) giao diện nữa trong Cài đặt.", "Find \(Theme.list.count - Theme.featured.count) more themes in Settings.")).font(.system(size: 13)).foregroundStyle(.secondary); Spacer(); Button(tr("Bắt đầu dùng", "Get Started"), action: done).buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction) }
         }.padding(26).frame(width: 540)

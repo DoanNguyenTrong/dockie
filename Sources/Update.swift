@@ -262,6 +262,7 @@ struct LoginToggle: View {
         Toggle(isOn: Binding(get: { st == .enabled || st == .requiresApproval }, set: { failed = !SystemDock.setLogin($0); st = SystemDock.loginStatus })) {
             Text(tr("Mở Dockie cùng máy", "Open Dockie at login")); Text(tr("Dockie tự mở mỗi khi bạn đăng nhập vào máy.", "Start Dockie whenever you sign in to your Mac."))
         }
+        .onChange(of: Store.shared.config.replaceDock) { _, _ in st = SystemDock.loginStatus }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in st = SystemDock.loginStatus }
         if st == .requiresApproval || failed {
             HStack { Text(failed ? tr("macOS chưa nhận. Bạn thêm Dockie trong mục Login Items giúp.", "Add Dockie manually in Login Items.") : tr("macOS đang chờ bạn cho phép trong mục Login Items.", "Allow Dockie to open in Login Items.")).font(.callout).foregroundStyle(.secondary); Spacer(); Button(tr("Mở Login Items", "Open Login Items")) { SystemDock.openLoginItems() } }
