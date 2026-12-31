@@ -1,6 +1,17 @@
 import AppKit
 import SwiftUI
 
+struct WidgetSections {
+    let inUse: [WidgetKind]
+    let available: [WidgetKind]
+
+    init(widgets: [WidgetKind]) {
+        var used = Set<WidgetKind>()
+        inUse = widgets.filter { used.insert($0).inserted }
+        available = WidgetKind.allCases.filter { !used.contains($0) }
+    }
+}
+
 /// Kéo tiện ích từ bảng chọn vào dock, đổi chỗ trên dock, kéo ra ngoài để bỏ.
 @Observable final class Arranger {
     static let shared = Arranger()
@@ -13,10 +24,16 @@ import SwiftUI
     @ObservationIgnored private var keys: Any?
     private static let box = NSSize(width: 340, height: 150)
 
+    // The dock previews every drag movement. Keep the gallery and its NSView
+    // drag source in place until mouse-up or Escape.
+    var widgetSections: WidgetSections {
+        WidgetSections(widgets: kind == nil ? Store.shared.ws.widgets : before)
+    }
+
     func begin(_ k: WidgetKind, _ p: NSPoint, fromDock d: Bool) {
         guard Store.shared.config.dockEnabled, kind == nil else { return }
         Popup.shared.close()
-        kind = k; before = Store.shared.ws.widgets; fromDock = d || before.contains(k); over = d
+        before = Store.shared.ws.widgets; kind = k; fromDock = d || before.contains(k); over = d
         let g = NSPanel(contentRect: NSRect(origin: .zero, size: Self.box), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         g.isOpaque = false; g.backgroundColor = .clear; g.hasShadow = false; g.level = .popUpMenu; g.ignoresMouseEvents = true; g.isReleasedWhenClosed = false
         g.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]; g.hidesOnDeactivate = false; g.animationBehavior = .none; g.title = tr("Kéo tiện ích", "Drag Widget")
@@ -112,10 +129,11 @@ struct SizePicker: Seen {
     }
 }
 
-struct WidgetCard: Seen {
-    var kind: WidgetKind
+private struct WidgetCard: Seen {
+    let kind: WidgetKind
+    let inUse: Bool
     var seen: some View {
-        let s = Store.shared, th = s.theme, n = s.ws.span(kind), on = s.ws.widgets.contains(kind), k = 0.98
+        let s = Store.shared, th = s.theme, n = s.ws.span(kind), k = 0.98
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { g in
                 ZStack(alignment: .bottom) {
@@ -127,15 +145,52 @@ struct WidgetCard: Seen {
                     }.padding(.bottom, 10)
                 }.frame(width: g.size.width, height: g.size.height, alignment: .bottom).overlay { if s.config.dockEnabled { DragSource(kind: kind) } }
             }.frame(height: 128).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(alignment: .topTrailing) { if on { Label(tr("Đang dùng", "In Use"), systemImage: "checkmark.circle.fill").font(.system(size: 11, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 4).background(Color(hex: 0x17181B, 0.88), in: Capsule()).padding(8).allowsHitTesting(false) } }
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1)).allowsHitTesting(false))
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) { Label(kind.title, systemImage: kind.symbol).font(.system(size: 13, weight: .semibold)); Text(kind.note(n)).font(.system(size: 11.5)).foregroundStyle(.secondary) }.lineLimit(1)
                 Spacer(minLength: 4)
-                let action = on ? tr("Bỏ", "Remove") : tr("Thêm", "Add")
-                Button(action) { if on { s.ws.widgets.removeAll { $0 == kind } } else { s.ws.widgets.append(kind) } }.controlSize(.small).accessibilityLabel("\(action) \(kind.title)")
+                let action = inUse ? tr("Bỏ", "Remove") : tr("Thêm", "Add")
+                Button(action) {
+                    if inUse { s.ws.widgets.removeAll { $0 == kind } }
+                    else if !s.ws.widgets.contains(kind) { s.ws.widgets.append(kind) }
+                }.controlSize(.small).accessibilityLabel("\(action) \(kind.title)")
             }
             SizePicker(kind: kind)
+        }
+    }
+}
+
+private struct WidgetSection: Seen {
+    let widgets: [WidgetKind]
+    let inUse: Bool
+    @State private var expanded = true
+
+    var seen: some View {
+        let title = inUse ? tr("Đang dùng", "In Use") : tr("Có thể thêm", "Available")
+        DisclosureGroup(isExpanded: $expanded) {
+            if widgets.isEmpty {
+                Text(inUse
+                     ? tr("Chọn Thêm ở bên dưới để đặt tiện ích lên dock.", "Choose Add below to put a widget on the dock.")
+                     : tr("Không gian này đang dùng tất cả tiện ích.", "This workspace is using every widget."))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 254), spacing: 18, alignment: .top)],
+                          alignment: .leading, spacing: 24) {
+                    ForEach(widgets) { WidgetCard(kind: $0, inUse: inUse) }
+                }.padding(.top, 10)
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(title).font(.headline)
+                Text(String(widgets.count))
+                    .font(.caption.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(.primary.opacity(0.07), in: Capsule())
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -143,6 +198,7 @@ struct WidgetCard: Seen {
 struct WidgetTab: Seen {
     @Bindable var s = Store.shared
     var seen: some View {
+        let sections = Arranger.shared.widgetSections
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top, spacing: 16) {
@@ -151,7 +207,9 @@ struct WidgetTab: Seen {
                          : tr("Dock đang tắt. Dùng nút Thêm và Bỏ để chỉnh tiện ích, rồi bật Dock ở mục Giao diện > Dock để xem.", "The dock is off. Use Add and Remove to edit widgets, then turn on the dock in Appearance > Dock to see them.")).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     if s.config.workspaces.count > 1 { SwiftUI.Picker(tr("Không gian", "Workspace"), selection: $s.config.current) { ForEach(s.config.workspaces) { Label($0.displayName, systemImage: $0.symbol).tag($0.id) } }.labelsHidden().fixedSize() }
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 254), spacing: 18, alignment: .top)], alignment: .leading, spacing: 24) { ForEach(WidgetKind.allCases) { WidgetCard(kind: $0) } }
+                WidgetSection(widgets: sections.inUse, inUse: true)
+                Divider()
+                WidgetSection(widgets: sections.available, inUse: false)
             }.padding(20)
         }
         .onAppear { Arranger.shared.editing = true }.onDisappear { Arranger.shared.editing = false }
