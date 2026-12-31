@@ -3,6 +3,9 @@ import SwiftUI
 
 #if !DOCKIE_TEST
 @main
+#else
+// Test executables supply their own entry point. Keep AppKit diagnostics on the main actor.
+@MainActor
 #endif
 enum Main {
     static func main() {
