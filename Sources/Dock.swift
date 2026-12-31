@@ -446,7 +446,7 @@ final class DockController: NSObject {
             Apps.shared.app(path)?.bring() } }
         let u = Music.shared
         if u.hasTrack, u.source?.id == Apps.shared.app(path)?.bundleIdentifier {
-            line(); m.act(u.playing ? tr("Tạm dừng", "Pause") : tr("Phát", "Play"), u.playing ? "pause.fill" : "play.fill") { u.command("playpause") }
+            line(); m.act(u.buttonPlaying ? tr("Tạm dừng", "Pause") : tr("Phát", "Play"), u.buttonPlaying ? "pause.fill" : "play.fill") { u.command("playpause") }
             m.act(tr("Bài tiếp", "Next Track"), "forward.end.fill") { u.command("next track") }; m.act(tr("Bài trước", "Previous Track"), "backward.end.fill") { u.command("previous track") }
         }
         let tops = AppMenu.tops(r.pid)
@@ -481,8 +481,8 @@ final class DockController: NSObject {
             if k == .music, Music.shared.hasTrack {
                 let player = Music.shared
                 for control in MusicTileControl.allCases {
-                    m.act(control.title(playing: player.playing, system: player.usesMediaKeys),
-                          control.symbol(playing: player.playing), control.perform)
+                    m.act(control.title(playing: player.buttonPlaying, system: player.usesMediaKeys),
+                          control.symbol(playing: player.buttonPlaying), control.perform)
                 }
                 m.addItem(.separator())
             }

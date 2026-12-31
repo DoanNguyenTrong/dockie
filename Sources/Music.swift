@@ -9,7 +9,9 @@ struct MediaSelection {
     var pinned: String?
 
     mutating func update(_ outputs: Set<String>, current: String?, immediate: Bool = false) -> String? {
-        let stable = immediate ? outputs : outputs.intersection(previous.union(active))
+        var stable = immediate ? outputs : outputs.intersection(previous.union(active))
+        // A known paused source can resume on the first sample.
+        if let current, outputs.contains(current) { stable.insert(current) }
         let started = stable.subtracting(active)
         previous = outputs
         active = stable
@@ -53,6 +55,15 @@ struct MediaSelection {
     var position = 0.0
     var stamp = Date()
     var playing = false
+    // Only observed playback drives the clock. Both buttons reflect the latest click.
+    private struct ToggleRequest {
+        let id = UUID()
+        let target: Bool
+    }
+    private var toggle: ToggleRequest?
+    var buttonPlaying: Bool { toggle?.target ?? playing }
+    @ObservationIgnored private var pausedByUser = false
+    @ObservationIgnored private var scanVersion = 0
     var source: Source?
     var art: NSImage?
     var allowed = false
@@ -72,7 +83,7 @@ struct MediaSelection {
     private(set) var chosenTab: String?
     private(set) var refreshing = false
     private(set) var commandFailed = false
-    private(set) var sentKey: MusicTileControl?
+    private(set) var sentKey = false
     @ObservationIgnored private var keyReset: DispatchWorkItem?
     @ObservationIgnored private var quietSamples = 0
     @ObservationIgnored private var artKey = ""
@@ -83,7 +94,8 @@ struct MediaSelection {
     @ObservationIgnored private var listening = false
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private let monitoring: Bool
-    private static let ear = DispatchQueue(label: "dockie.media", qos: .utility)
+    private static let ear = DispatchQueue(label: "dockie.media", qos: .userInitiated)
+    private static let windowReader = DispatchQueue(label: "dockie.media.windows", qos: .utility)
 
     var now: Double {
         let elapsed = position + (playing ? Date().timeIntervalSince(stamp) : 0)
@@ -125,19 +137,67 @@ struct MediaSelection {
 
     private func clear() {
         invalidateRead()
+        toggle = nil; pausedByUser = false; scanVersion += 1
         source = nil
         title = ""; artist = ""; album = ""; duration = 0; position = 0; playing = false
         art = nil; artKey = ""; lyrics = []; lyricsStatus = .idle
         tabs = []; tab = ""; chosenTab = nil; raw = ""
         generic = false; allowed = false; commandFailed = false
-        keyReset?.cancel(); sentKey = nil; quietSamples = 0
+        keyReset?.cancel(); sentKey = false; quietSamples = 0
     }
 
     private func setPlaying(_ value: Bool) {
+        if value { pausedByUser = false }
         guard playing != value else { return }
         position = now
         stamp = Date()
         playing = value
+    }
+
+    /// A late read or failed command must never undo a newer click.
+    @discardableResult func beginToggle() -> UUID {
+        let request = ToggleRequest(target: !buttonPlaying)
+        toggle = request
+        scanVersion += 1
+        invalidateRead()
+        guard monitoring, let source else { return request.id }
+        if !source.direct {
+            // Probe just this source. Extra polls must not count towards the
+            // debounce for app changes or trigger repeated browser tab reads.
+            for delay in [0.09, 0.22, 0.45, 0.9, 1.6, 3.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, self.toggle?.id == request.id else { return }
+                    Self.ear.async {
+                        let active = MediaSources.active().contains(source.id)
+                        DispatchQueue.main.async { self.checkToggle(request.id, active: active) }
+                    }
+                }
+            }
+        }
+        // Browsers can keep an output stream open briefly after pausing.
+        // macOS can also route a global key to a different player.
+        let timeout = source.browser && !request.target ? 5.0 : 2.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
+            self?.cancelToggle(request.id)
+        }
+        return request.id
+    }
+
+    func cancelToggle(_ id: UUID) {
+        if toggle?.id == id { toggle = nil }
+    }
+
+    func checkToggle(_ id: UUID, active: Bool) {
+        guard let toggle, toggle.id == id, toggle.target == active else { return }
+        self.toggle = nil
+        scanVersion += 1
+        pausedByUser = !active
+        setPlaying(active)
+    }
+
+    private func observePlayback(_ active: Bool) {
+        if let toggle, toggle.target == active { checkToggle(toggle.id, active: active) }
+        else { setPlaying(active) }
     }
 
     private func setTrack(_ t: String, _ a: String, _ al: String, force: Bool = false) {
@@ -152,6 +212,7 @@ struct MediaSelection {
               selection.pinned == nil || selection.pinned == s.id else { return }
         if state == "Stopped" {
             guard source == s else { return }
+            toggle = nil; pausedByUser = false
             if selection.pinned == s.id {
                 invalidateRead()
                 let hadAccess = allowed
@@ -168,7 +229,7 @@ struct MediaSelection {
             generic = false
             setTrack(name, info["Artist"] as? String ?? "", info["Album"] as? String ?? "")
         }
-        setPlaying(play)
+        observePlayback(play)
         if let d = (info["Duration"] ?? info["Total Time"]) as? NSNumber { duration = max(0, d.doubleValue / 1000) }
         if let p = info["Playback Position"] as? NSNumber { position = max(0, p.doubleValue); stamp = Date() }
         read(s, audible: play)
@@ -179,10 +240,15 @@ struct MediaSelection {
         if immediate { refreshing = true; commandFailed = false }
         guard !listening else { return }
         listening = true
+        let version = scanVersion
         Self.ear.async {
             let outputs = MediaSources.active()
             DispatchQueue.main.async {
                 self.listening = false
+                guard version == self.scanVersion else {
+                    if self.refreshing { self.listen(immediate: true) }
+                    return
+                }
                 self.heard(outputs, immediate: self.refreshing)
                 if self.refreshing {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.refreshing = false }
@@ -200,14 +266,17 @@ struct MediaSelection {
 
     func heard(_ on: Set<String>, immediate: Bool = false) {
         turn += 1
+        if let s = source, !s.direct, let toggle {
+            checkToggle(toggle.id, active: on.contains(s.id))
+        }
         if let id = selection.update(on, current: source?.id, immediate: immediate) {
             quietSamples = 0
             follow(Source(id: id), audible: on.contains(id), force: immediate)
         } else if let s = source {
             if !on.contains(s.id) {
                 quietSamples += 1
-                // A non-player, such as a chat app, has no paused track to keep.
-                if generic && !s.direct && quietSamples >= 5 { clear(); return }
+                // Expire incidental audio but keep a deliberate pause resumable.
+                if generic && !s.direct && !pausedByUser && toggle == nil && quietSamples >= 5 { clear(); return }
                 let wasPlaying = playing
                 if !s.direct || generic || !allowed { setPlaying(false) }
                 if (wasPlaying && quietSamples == 1) || immediate || turn % 8 == 0 { read(s, audible: false) }
@@ -242,7 +311,7 @@ struct MediaSelection {
         reading = token
         if kind == .window {
             let pid = app.processIdentifier
-            Self.ear.async {
+            Self.windowReader.async {
                 let window = Player.windowTitle(pid)
                 DispatchQueue.main.async {
                     guard token == self.revision else { return }
@@ -306,8 +375,9 @@ struct MediaSelection {
             if manual == nil { chosenTab = nil }
             if let t = manual ?? Player.pick(data, last: tab) {
                 show(t.page, Source(id: s.id, site: t.page.site), audible, t.url)
-            } else if audible || selection.pinned == s.id { showGeneric(Source(id: s.id), audible: audible) }
-            else { clear() }
+            } else if audible || selection.pinned == s.id || pausedByUser || toggle != nil {
+                showGeneric(Source(id: s.id), audible: audible)
+            } else { clear() }
         } else if s.direct {
             let p = data.components(separatedBy: "\n")
             let native = s.kind == .script
@@ -327,7 +397,7 @@ struct MediaSelection {
             source = s; generic = false
             setTrack(p[1], native ? p[2] : s.app, native ? p[3] : "")
             duration = num(p[native ? 6 : 3])
-            playing = p[0].lowercased() == (native ? "playing" : "true")
+            observePlayback(p[0].lowercased() == (native ? "playing" : "true"))
             position = num(p[native ? 4 : 2]); stamp = Date()
             if native && monitoring { loadArt(s, p[5]) }
         }
@@ -386,7 +456,7 @@ struct MediaSelection {
     var subtitle: String {
         if !artist.isEmpty && artist != title { return artist }
         if let source, !generic && source.name != title { return source.name }
-        return playing ? tr("Đang phát âm thanh", "Playing audio") : tr("Đã tạm dừng", "Paused")
+        return buttonPlaying ? tr("Đang phát âm thanh", "Playing audio") : tr("Đã tạm dừng", "Paused")
     }
 
     var sources: [Source] {
@@ -450,17 +520,19 @@ struct MediaSelection {
         guard let source, hasTrack, let control = MusicTileControl(rawValue: action), monitoring else { return }
         guard isRunning(source) else { terminated(source.id); return }
         if let script = Self.script(action, for: source) {
-            send(script, to: source)
+            send(script, to: source, request: control == .toggle ? beginToggle() : nil)
         } else {
             guard AXIsProcessTrusted() else { openPrivacy("Accessibility"); return }
+            if control == .toggle { beginToggle() }
             Player.key(action)
             keyReset?.cancel()
-            sentKey = control
-            let reset = DispatchWorkItem { [weak self] in self?.sentKey = nil }
+            sentKey = true
+            let reset = DispatchWorkItem { [weak self] in self?.sentKey = false }
             keyReset = reset
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: reset)
-            // Don't guess what the global key did. A different app can own Now Playing.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.listen(immediate: true) }
+            if control != .toggle {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { self.listen(immediate: true) }
+            }
         }
     }
 
@@ -473,20 +545,29 @@ struct MediaSelection {
         if monitoring { send(script, to: source) }
     }
 
-    private func send(_ script: String, to s: Source) {
+    private func send(_ script: String, to s: Source, request: UUID? = nil) {
         invalidateRead()
         commandFailed = false
         Script.permission(s.id, ask: true) { status in
             guard s == self.source else { return }
             self.allowed = status == noErr
-            guard self.allowed else { return }
+            guard self.allowed else {
+                if let request { self.cancelToggle(request) }
+                return
+            }
             Script.run(script) { response in
                 guard s == self.source else { return }
+                if let request, self.toggle?.id != request { return }
                 self.commandFailed = response?.booleanValue != true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    guard s == self.source else { return }
-                    self.invalidateRead()
-                    self.read(s, audible: self.playing)
+                if self.commandFailed, let request { self.cancelToggle(request) }
+                // A successful Apple event can precede the player's state change.
+                for delay in request == nil ? [0.08] : [0.08, 0.55, 1.3] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                        guard s == self.source else { return }
+                        if let request, self.toggle?.id != request { return }
+                        self.invalidateRead()
+                        self.read(s, audible: self.playing)
+                    }
                 }
             }
         }

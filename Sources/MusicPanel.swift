@@ -38,8 +38,8 @@ struct MusicPanel: Seen {
                 if media.usesMediaKeys {
                     if AXIsProcessTrusted() {
                         Group {
-                            if let sent = media.sentKey {
-                                Label(tr("Đã gửi đến macOS", "Sent to macOS"), systemImage: sent.symbol(playing: media.playing))
+                            if media.sentKey {
+                                Label(tr("Đã gửi đến macOS", "Sent to macOS"), systemImage: "checkmark.circle")
                                     .foregroundStyle(.tint)
                             } else {
                                 Text(tr("macOS gửi phím điều khiển đến trình phát đang hoạt động.",
@@ -122,17 +122,17 @@ struct MusicPanel: Seen {
 
     private var controls: some View {
         let theme = Store.shared.theme
+        let playing = media.buttonPlaying
         return HStack(spacing: 12) {
             ForEach(MusicTileControl.allCases, id: \.rawValue) { control in
                 let toggle = control == .toggle
-                let title = control.title(playing: media.playing, system: media.usesMediaKeys)
+                let title = control.title(playing: playing, system: media.usesMediaKeys)
                 Button { control.perform() } label: {
-                    Image(systemName: control.symbol(playing: media.playing))
+                    MediaControlIcon(control: control, playing: playing)
                         .font(.system(size: toggle ? 20 : 16, weight: .semibold))
                         .foregroundStyle(toggle ? (theme.tint == nil ? .white : theme.onAccent) : Color.primary)
                         .frame(width: 44, height: 44)
                         .background(toggle ? (theme.tint ?? Color.accentColor) : .clear, in: Circle())
-                        .swapping()
                 }
                 .buttonStyle(Ghost(pad: 1)).help(title).accessibilityLabel(title)
                 .keyboardShortcut(toggle ? .space : control == .previous ? .leftArrow : .rightArrow, modifiers: [])

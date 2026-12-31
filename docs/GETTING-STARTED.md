@@ -58,6 +58,7 @@ With the dock enabled, drag a preview to the dock to place it. Drag a widget alo
 The **Music** widget is now **Media**. It keeps its position and size in each workspace. Dockie checks which regular apps have an active audio output, including apps outside the music and video categories. It reads process information without recording audio. Short alerts are usually ignored. An app that keeps an output stream open during silence can still appear active.
 
 - Hover over the default three-cell widget to reveal **Previous**, **Play/Pause** and **Next**. The two-cell size shows Play/Pause and Next. The four-cell size keeps all three controls visible. Click the artwork or title to open the panel at any size.
+- Click **Pause** and the button immediately offers **Play**, on both the dock and the open panel. Dockie checks for the change in the background. If the player ignores the command or macOS sends it elsewhere, the button returns to the observed state. After a confirmed pause, the widget keeps the app available to resume until it quits or the source changes.
 - Use the menu at the top of the panel to follow a specific app until it quits or you select **Automatic**. Automatic mode follows newly active sources. Click the refresh arrow to check immediately.
 - Click the title or artwork **inside the panel** to bring the app forward. If Dockie finds multiple eligible browser tabs, use the overlapping squares to choose which title to show. Clicking that title focuses the matching tab if it is still open.
 

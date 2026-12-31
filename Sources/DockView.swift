@@ -108,7 +108,7 @@ struct DockView: Seen {
         case .trash: Store.shared.config.showLabels ? tr("Thùng rác", "Trash") : nil
         case .workspace: Store.shared.ws.displayName
         case .widget(.music) where Store.shared.config.showLabels && !Arranger.shared.editing && Arranger.shared.kind == nil:
-            if Music.shared.hasTrack, let control = state.musicControl { control.title(playing: Music.shared.playing, system: Music.shared.usesMediaKeys) }
+            if Music.shared.hasTrack, let control = state.musicControl { control.title(playing: Music.shared.buttonPlaying, system: Music.shared.usesMediaKeys) }
             else { tr("Mở trình phát", "Open Media") }
         default: nil
         }

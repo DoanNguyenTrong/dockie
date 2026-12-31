@@ -32,6 +32,29 @@ enum MusicTileControl: String, CaseIterable {
     }
 }
 
+/// Keep the button and its hit area still while the two glyphs trade places.
+/// The short, interruptible transition also handles a rapid pause followed by play.
+struct MediaControlIcon: View {
+    let control: MusicTileControl
+    let playing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if control == .toggle {
+            ZStack {
+                Image(systemName: "play.fill")
+                    .scaleEffect(playing ? 0.65 : 1).opacity(playing ? 0 : 1)
+                Image(systemName: "pause.fill")
+                    .scaleEffect(playing ? 1 : 0.65).opacity(playing ? 1 : 0)
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: playing)
+            .accessibilityElement(children: .ignore)
+        } else {
+            Image(systemName: control.symbol(playing: playing))
+        }
+    }
+}
+
 /// DockContainer receives mouse events for the entire dock. Draw and hit-test the
 /// same rectangles in a 48 pt content area centered in the scaled widget.
 struct MusicTileLayout {
@@ -74,13 +97,14 @@ struct MusicTileLayout {
 extension WidgetTile {
     var musicTile: some View {
         let m = Music.shared
+        let playing = m.buttonPlaying
         let n = span == 0 ? WidgetKind.music.natural : span
         let layout = MusicTileLayout(span: n, hasTrack: m.hasTrack, hovered: hovered)
         let open = hovered && (musicControl == nil || !m.hasTrack)
         return ZStack(alignment: .topLeading) {
             ArtView(size: (n == 1 ? 42 : 40) * k, radius: (theme.tileRadius - 6) * k)
                 .overlay(alignment: .bottomTrailing) {
-                    if open || (m.hasTrack && m.playing && layout.controls.isEmpty) {
+                    if open || (m.hasTrack && playing && layout.controls.isEmpty) {
                         Image(systemName: open ? "chevron.up" : "waveform")
                             .font(f(9, .bold)).foregroundStyle(.white)
                             .frame(width: 16 * k, height: 16 * k).background(.black.opacity(0.74), in: Circle())
@@ -106,12 +130,12 @@ extension WidgetTile {
             ForEach(layout.controls.indices, id: \.self) { index in
                 let control = layout.controls[index], box = layout.frame(at: index)
                 let active = musicControl == control
-                Image(systemName: control.symbol(playing: m.playing))
-                    .font(f(control == .toggle ? 14 : 12, .semibold)).swapping()
+                MediaControlIcon(control: control, playing: playing)
+                    .font(f(control == .toggle ? 14 : 12, .semibold))
                     .frame(width: (box.width - 2) * k, height: (box.height - 2) * k)
                     .background(look.ink.opacity(active ? 0.24 : control == .toggle ? 0.11 : 0), in: Capsule())
                     .position(x: box.midX * k, y: box.midY * k)
-                    .accessibilityLabel(control.title(playing: m.playing, system: m.usesMediaKeys))
+                    .accessibilityLabel(control.title(playing: playing, system: m.usesMediaKeys))
             }
         }
         .frame(width: layout.width * k, height: 48 * k)
