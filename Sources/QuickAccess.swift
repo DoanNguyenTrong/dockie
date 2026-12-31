@@ -200,7 +200,9 @@ import SwiftUI
             p.canHide = false
             p.animationBehavior = .none
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-            p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 2)
+            // The Dock's full-screen switcher composites above ordinary overlay and
+            // menu panels, even when its reported CG window level is lower.
+            p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)))
             panel = p
             // Avoid waiting for a delayed or coalesced AX notification during key repeat.
             // Track the native selection at 30 Hz only while the switcher is open.
@@ -249,6 +251,9 @@ struct AppSwitcherView: View {
     @State private var presented = false
 
     private var focus: CGRect { entries[selected].frame }
+    private var scheme: ColorScheme {
+        theme.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light)
+    }
     private var motion: Animation? {
         reducedMotion || time != nil ? nil : .spring(duration: 0.18, bounce: 0.12)
     }
@@ -258,18 +263,27 @@ struct AppSwitcherView: View {
             SwitcherScene(theme: theme, size: size, focus: focus.midX / size.width,
                           count: entries.count, time: time)
             ZStack(alignment: .topLeading) {
+                // A soft fade keeps the name legible over patterned artwork without
+                // putting a second, competing selection shape under the icon.
+                let shade: Color = scheme == .dark ? .black : .white
+                DockShape(radius: theme.radius, pixel: theme.pixel)
+                    .fill(LinearGradient(colors: [.clear, shade.opacity(0.24), shade.opacity(0.38)],
+                                         startPoint: UnitPoint(x: 0.5, y: 1 - 46 / size.height),
+                                         endPoint: .bottom))
+                    .frame(width: size.width, height: size.height)
                 ForEach(entries.indices, id: \.self) { index in
                     item(entries[index], selected: index == selected)
                 }
                 caption
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .clipShape(DockShape(radius: theme.radius, pixel: theme.pixel))
             .animation(motion, value: selected)
             .padding(.top, Scene.head)
         }
         .frame(width: size.width, height: size.height + Scene.head, alignment: .topLeading)
         .padding(4)
-        .environment(\.colorScheme, theme.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light))
+        .environment(\.colorScheme, scheme)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear { withAnimation(motion) { presented = true } }
@@ -277,12 +291,18 @@ struct AppSwitcherView: View {
 
     private var caption: some View {
         let name = entries[selected].name
-        let measured = (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12.5, weight: .medium)])
-        let width = min(size.width - 16, min(232, ceil(measured.width) + 26))
-        let x = min(size.width - width / 2 - 8, max(width / 2 + 8, focus.midX))
-        return Label1(text: name)
-            .frame(width: width)
-            .position(x: x, y: size.height - 18)
+        let measured = (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
+        let width = min(size.width - 36, min(260, ceil(measured.width) + 6))
+        let x = min(size.width - width / 2 - 18, max(width / 2 + 18, focus.midX))
+        let shade: Color = scheme == .dark ? .black : .white
+        return Text(verbatim: name)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(scheme == .dark ? .white : Color(hex: 0x18202B))
+            .lineLimit(1)
+            .shadow(color: shade.opacity(0.65), radius: 2, y: 1)
+            .frame(width: width, height: 21)
+            .background { Rectangle().fill(shade.opacity(0.42)).blur(radius: 9) }
+            .position(x: x, y: size.height - 17)
     }
 
     private func item(_ entry: SwitcherEntry, selected: Bool) -> some View {
