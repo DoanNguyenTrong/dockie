@@ -1,9 +1,10 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+import SwiftUI
 
 @main enum QuickAccessTests {
-    static func main() throws {
+    @MainActor static func main() throws {
         if CommandLine.arguments.contains("--fixture") { fixture(); return }
         var keys = QuickAccessKeys()
         func press(_ key: Int, _ flags: CGEventFlags) -> QuickAccessKeys.Action? {
@@ -41,7 +42,69 @@ import Carbon.HIToolbox
         reverse.steps -= 4
         precondition(reverse.index(count: 3, hasCurrent: true) == 1)
         print("Passed shortcut, cancellation, modifier and selection tests.")
+        try exerciseThemes(save: CommandLine.arguments.contains("--render"))
         if CommandLine.arguments.contains("--windows") { try exerciseWindows() }
+    }
+
+    /// Render one live switcher, changing only the shared Appearance preference.
+    /// Synthetic rows keep this test independent of Accessibility and users' windows.
+    @MainActor private static func exerciseThemes(save: Bool) throws {
+        precondition(ProcessInfo.processInfo.environment["BEN_HOME"] != nil, "Use Tests/QuickAccess.sh")
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let store = Store.shared
+        store.config.language = .en
+        store.config.quickAccessEnabled = true
+        store.config.dockEnabled = false
+        let windows = ["Team Calendar", "Design Review", "Project Notes", "Downloads"].enumerated().map { i, title in
+            QuickWindow(app: .current, element: AXUIElementCreateApplication(getpid()), title: title,
+                        minimized: i == 3, current: i == 0, rank: i)
+        }
+        let frame = CGRect(x: 0, y: 0, width: 1280, height: 800)
+        let host = NSHostingView(rootView: QuickAccessView(windows: windows, selected: 1, frame: frame) { _ in })
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.contentView = host
+        panel.setFrame(CGRect(origin: CGPoint(x: -4000, y: -4000), size: host.fittingSize), display: true)
+        panel.orderBack(nil)
+        defer { panel.orderOut(nil) }
+
+        let previews = URL(fileURLWithPath: "build/quick-access", isDirectory: true)
+        if save { try FileManager.default.createDirectory(at: previews, withIntermediateDirectories: true) }
+        let samples: [ThemeID] = [.sonmai, .hanoi, .cyberpunk, .suong, .ben]
+        var colors: [ThemeID: [CGFloat]] = [:]
+        for enabled in [false, true] {
+            store.config.dockEnabled = enabled
+            for theme in save && !enabled ? ThemeID.allCases : samples {
+                store.config.theme = theme
+                // Let SwiftUI update the scene, then lay out again after its skyline changes height.
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                panel.setContentSize(host.fittingSize)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                host.layoutSubtreeIfNeeded()
+                guard let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
+                    preconditionFailure("Cannot capture \(theme) switcher")
+                }
+                host.cacheDisplay(in: host.bounds, to: image)
+                if save, !enabled {
+                    try image.representation(using: .png, properties: [:])!.write(to: previews.appendingPathComponent(theme.rawValue + ".png"))
+                }
+                guard samples.contains(theme) else { continue }
+                // Sample empty space in the third row, clear of titles, selection and skyline.
+                let color = image.colorAt(x: image.pixelsWide * 2 / 3, y: image.pixelsHigh * 2 / 3)!.usingColorSpace(.sRGB)!
+                let rgb = [color.redComponent, color.greenComponent, color.blueComponent]
+                func distance(_ other: [CGFloat]) -> CGFloat { zip(rgb, other).map { abs($0 - $1) }.max()! }
+                if let previous = colors[theme] {
+                    precondition(distance(previous) < 0.04, "Dock visibility changed \(theme) switcher colors")
+                } else {
+                    for (id, other) in colors {
+                        precondition(distance(other) > 0.04, "Switcher looks unchanged between \(id) and \(theme): \(other), \(rgb)")
+                    }
+                    colors[theme] = rgb
+                }
+            }
+        }
+        print("Passed live Quick Access theme changes with and without the dock.")
     }
 
     /// Launch a separate process so the AX calls use the same cross-process path as Dockie.
