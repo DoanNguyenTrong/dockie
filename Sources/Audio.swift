@@ -65,12 +65,12 @@ struct SoundDevice: Identifiable, Equatable { var id: String; var name: String }
     }
 }
 
-/// Ghi micro đã chọn, tiếng của máy, hoặc cả hai vào một tệp m4a.
+/// Thu micro, tiếng của máy hoặc cả hai. Khi chỉ chép lời, không tạo tệp âm thanh.
 final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, SCStreamOutput, SCStreamDelegate {
-    private let q = DispatchQueue(label: "ben.sound"), url: URL, temp: URL, both: Bool
+    private let q = DispatchQueue(label: "ben.sound"), url: URL?, capturesSystem: Bool
     private let live: LiveAudio?
     private(set) var savedURL: URL?
-    private var writer: AVAssetWriter, micIn: AVAssetWriterInput?, sysIn: AVAssetWriterInput?
+    private var writer: AVAssetWriter?, micIn: AVAssetWriterInput?, sysIn: AVAssetWriterInput?
     private var session: AVCaptureSession?, stream: SCStream?
     private var begun = false, ended = false, watch: [NSObjectProtocol] = []
     private var micLevel = -160.0, sysLevel = -160.0
@@ -80,28 +80,42 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
     var level: Double { q.sync { max(micLevel, sysLevel) } }
     var hasSound: Bool { q.sync { heard } }
 
-    init(_ u: URL, mic: AVCaptureDevice?, system: Bool, live: LiveAudio? = nil) throws {
-        url = u; both = mic != nil && system
-        self.live = live
-        temp = both ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov") : u
-        writer = try AVAssetWriter(outputURL: temp, fileType: both ? .mov : .m4a)
+    init(_ u: URL?, mic: AVCaptureDevice?, system: Bool, live: LiveAudio? = nil) throws {
+        url = u; capturesSystem = system; self.live = live
         super.init()
+        if let mic {
+            let s = AVCaptureSession(), i = try AVCaptureDeviceInput(device: mic), o = AVCaptureAudioDataOutput()
+            guard s.canAddInput(i), s.canAddOutput(o) else { throw CocoaError(.featureUnsupported) }
+            s.addInput(i); s.addOutput(o); o.setSampleBufferDelegate(self, queue: q); session = s
+            watch = [NotificationCenter.default.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: mic, queue: .main) { [weak self] _ in self?.onBreak?(tr("Micro bị rút ra nên bản ghi đã dừng.", "Recording stopped because the microphone was disconnected.")) },
+                     NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: s, queue: .main) { [weak self] _ in self?.onBreak?(tr("Micro ngừng hoạt động nên bản ghi đã dừng.", "Recording stopped because the microphone stopped working.")) }]
+        }
+        try prepareWriter(mic: mic != nil)
+    }
+
+    private func prepareWriter(mic: Bool) throws {
+        guard let url else { return }
+        let both = mic && capturesSystem
+        let output = both ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov") : url
+        let writer = try AVAssetWriter(outputURL: output, fileType: both ? .mov : .m4a)
         func input(_ ch: Int) -> AVAssetWriterInput {
             let i = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: ch, AVEncoderBitRateKey: ch * 96_000])
             i.expectsMediaDataInRealTime = true; writer.add(i); return i
         }
-        if let mic {
-            let s = AVCaptureSession(), i = try AVCaptureDeviceInput(device: mic), o = AVCaptureAudioDataOutput()
-            guard s.canAddInput(i), s.canAddOutput(o) else { throw CocoaError(.featureUnsupported) }
-            s.addInput(i); s.addOutput(o); o.setSampleBufferDelegate(self, queue: q); session = s; micIn = input(1)
-            watch = [NotificationCenter.default.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: mic, queue: .main) { [weak self] _ in self?.onBreak?(tr("Micro bị rút ra nên bản ghi đã dừng.", "Recording stopped because the microphone was disconnected.")) },
-                     NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: s, queue: .main) { [weak self] _ in self?.onBreak?(tr("Micro ngừng hoạt động nên bản ghi đã dừng.", "Recording stopped because the microphone stopped working.")) }]
-        }
-        if system { sysIn = input(2) }
+        if mic { micIn = input(1) }
+        if capturesSystem { sysIn = input(2) }
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+        self.writer = writer
     }
+
+    deinit {
+        watch.forEach { NotificationCenter.default.removeObserver($0) }
+        live?.finish()
+        if writer?.status == .writing { writer?.cancelWriting() }
+    }
+
     func start() async throws {
-        if sysIn != nil {
+        if capturesSystem {
             let c = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let d = c.displays.first else { throw CocoaError(.featureUnsupported) }
             let k = SCStreamConfiguration(); k.width = 2; k.height = 2; k.minimumFrameInterval = CMTime(value: 1, timescale: 1); k.capturesAudio = true; k.sampleRate = 48000; k.channelCount = 2
@@ -111,21 +125,31 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         }
         if let s = session { await withCheckedContinuation { c in DispatchQueue.global(qos: .userInitiated).async { s.startRunning(); c.resume() } }; guard s.isRunning else { throw CocoaError(.featureUnsupported) } }
     }
-    /// Chốt tệp. Trả về false khi không ghi được gì.
-    func stop() async -> Bool {
+    /// Khi bỏ âm thanh hoặc chỉ chép lời, trả về true nếu đã nhận mẫu âm thanh.
+    func stop(discardAudio: Bool = false) async -> Bool {
         watch.forEach { NotificationCenter.default.removeObserver($0) }; watch = []
         if let s = session { await withCheckedContinuation { c in DispatchQueue.global(qos: .userInitiated).async { s.stopRunning(); c.resume() } } }
         if let s = stream { try? await s.stopCapture() }
         let ok = q.sync { () -> Bool in
             ended = true
             live?.finish()
-            if begun { micIn?.markAsFinished(); sysIn?.markAsFinished() }
+            if begun, !discardAudio, writer?.status == .writing {
+                micIn?.markAsFinished(); sysIn?.markAsFinished()
+            }
             return begun
         }
-        guard ok else { writer.cancelWriting(); try? FileManager.default.removeItem(at: temp); return false }
+        guard let writer, let url else { return ok }
+        if discardAudio || !ok {
+            // AVAssetWriter xoá chính tệp đang ghi. Với hai nguồn, đó là
+            // tệp .mov tạm, không đụng tới đường dẫn xuất .m4a.
+            writer.cancelWriting()
+            return ok
+        }
+        guard writer.status == .writing else { return false }
         await writer.finishWriting()
         guard writer.status == .completed else { return false }
-        guard both else { savedURL = url; return true }
+        guard micIn != nil && sysIn != nil else { savedURL = url; return true }
+        let temp = writer.outputURL
         do {
             try await Mixer.mix(temp, to: url)
             try? FileManager.default.removeItem(at: temp)
@@ -140,22 +164,40 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         }
     }
     func captureOutput(_ o: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
-        micLevel = c.audioChannels.map { Double($0.averagePowerLevel) }.max() ?? -160; put(b, micIn, micLevel)
+        micLevel = c.audioChannels.map { Double($0.averagePowerLevel) }.max() ?? -160; put(b, system: false, level: micLevel)
     }
     func stream(_ s: SCStream, didOutputSampleBuffer b: CMSampleBuffer, of t: SCStreamOutputType) {
         guard t == .audio else { return }
         var sum = 0.0, n = 0
         try? b.withAudioBufferList { l, _ in for x in l { guard let p = x.mData?.assumingMemoryBound(to: Float.self) else { continue }; let c = Int(x.mDataByteSize) / 4; for i in 0..<c { sum += Double(p[i] * p[i]) }; n += c } }
-        sysLevel = n > 0 && sum > 0 ? 10 * log10(sum / Double(n)) : -160; put(b, sysIn, sysLevel)
+        sysLevel = n > 0 && sum > 0 ? 10 * log10(sum / Double(n)) : -160; put(b, system: true, level: sysLevel)
     }
-    private func put(_ b: CMSampleBuffer, _ i: AVAssetWriterInput?, _ db: Double) {
-        guard !ended, let i, CMSampleBufferDataIsReady(b), writer.status == .writing else { return }
-        if db > -75 { heard = true }
-        if !begun { writer.startSession(atSourceTime: b.presentationTimeStamp); begun = true }
-        if i.isReadyForMoreMediaData, i.append(b) {
-            live?.append(b, system: i === sysIn)
+    private func put(_ b: CMSampleBuffer, system: Bool, level: Double) {
+        guard !ended, b.numSamples > 0, CMSampleBufferDataIsReady(b) else { return }
+        if level > -75 { heard = true }
+        live?.append(b, system: system)
+        if !begun {
+            begun = true
+            if writer?.status == .writing { writer?.startSession(atSourceTime: b.presentationTimeStamp) }
+        }
+        if writer?.status == .writing, let input = system ? sysIn : micIn, input.isReadyForMoreMediaData {
+            input.append(b)
         }
     }
+
+    #if DOCKIE_TEST
+    // Đi qua hàng đợi thu và bộ ghi thật, không mở thiết bị hay xin quyền.
+    init(testURL: URL?, mic: Bool, system: Bool, live: LiveAudio? = nil) throws {
+        url = testURL; capturesSystem = system; self.live = live
+        super.init()
+        try prepareWriter(mic: mic)
+    }
+    var testOutput: URL? { writer?.outputURL }
+    func testAppend(_ sample: CMSampleBuffer, system: Bool) {
+        q.sync { put(sample, system: system, level: -12) }
+    }
+    #endif
+
     func stream(_ s: SCStream, didStopWithError e: Error) { DispatchQueue.main.async { self.onBreak?(tr("macOS đã dừng thu tiếng của máy.", "macOS stopped system audio capture.")) } }
 }
 
