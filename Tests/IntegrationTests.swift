@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Run in a logged-in macOS session via Tests/run.sh Tests/IntegrationTests.swift.
+/// Run in a logged-in macOS session via Tests/run.sh Tests/IntegrationTests.swift [--windows].
 /// All preferences, media and native Dock mutations use a disposable profile.
 @main enum IntegrationTests {
     @MainActor static func main() async throws {
@@ -29,11 +29,33 @@ import SwiftUI
         store.config.tinyASRModel = .en
         precondition(!store.config.useVoiceMemos && store.config.speechModel == .tinyASR(.en))
 
+        let exerciseWindows = CommandLine.arguments.contains("--windows")
+        let front = NSWorkspace.shared.frontmostApplication
+        if exerciseWindows { store.config.welcomed = false }
         let delegate = AppDelegate.shared
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         defer {
             delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
             UserDefaults.standard.removePersistentDomain(forName: domain)
+        }
+        if exerciseWindows {
+            func titledWindow() -> NSWindow? {
+                app.windows.first { $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel) }
+            }
+            guard let welcome = titledWindow() else { fatalError("Missing welcome window") }
+            precondition(app.activationPolicy() == .regular)
+            delegate.openSettings(.general)
+            welcome.close()
+            try await Task.sleep(for: .milliseconds(300))
+            guard let settings = titledWindow() else { fatalError("Missing Settings window") }
+            precondition(store.config.welcomed && app.activationPolicy() == .regular)
+            precondition(NSRunningApplication.current.activationPolicy == .regular)
+            settings.close()
+            try await Task.sleep(for: .milliseconds(300))
+            precondition(app.activationPolicy() == .accessory)
+            precondition(delegate.docks.allSatisfy { $0.panel.isVisible && !$0.panel.canHide })
+            if app.isActive { front?.activate() }
+            print("Passed welcome and Settings app switcher lifecycle with persistent dock panels.")
         }
         for (dock, quick) in [(true, false), (true, true), (false, true), (false, false), (true, false)] {
             store.config.dockEnabled = dock

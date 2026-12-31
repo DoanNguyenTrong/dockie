@@ -239,6 +239,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let want = Store.shared.config.allScreens ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
         docks = want.map(DockController.init)
+        // Hiding Dockie's settings must not hide the dock on any display.
+        docks.forEach { $0.panel.canHide = false }
         docks.first?.state.primary = true
     }
 
@@ -253,6 +255,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Store.shared.config.replaceDock = on
     }
 
+    /// Join the macOS app switcher for the lifetime of ordinary windows, including minimized ones.
+    private func presentWindow(_ window: NSWindow) {
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        NSApp.activate()
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
+
     func openSettings(_ t: Tab? = nil) {
         Popup.shared.close()
         if let t { nav.tab = t }
@@ -261,18 +273,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.title = tr("Cài đặt Dockie", "Dockie Settings"); w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
             w.isReleasedWhenClosed = false; w.delegate = self; w.center(); settings = w
         }
-        Arranger.shared.editing = nav.tab == .widgets; NSApp.activate(); settings?.makeKeyAndOrderFront(nil); settings?.orderFrontRegardless(); docks.forEach { $0.sync() }
+        Arranger.shared.editing = nav.tab == .widgets
+        if let settings { presentWindow(settings) }
+        docks.forEach { $0.sync() }
     }
     private func openWelcome() {
         let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = "Dockie"; w.contentViewController = NSHostingController(rootView: WelcomeView { [weak w] in w?.close() })
         w.isReleasedWhenClosed = false; w.delegate = self; w.center(); welcome = w
-        NSApp.activate(); w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
+        presentWindow(w)
     }
     func windowWillClose(_ n: Notification) {
         if n.object as? NSWindow === settings { Arranger.shared.editing = false; let w = settings; settings = nil; purgeSoon(); DispatchQueue.main.async { w?.contentViewController = nil } }
-        if n.object as? NSWindow === welcome { Store.shared.config.welcomed = true }
-        DispatchQueue.main.async { self.docks.forEach { $0.sync() } }
+        if n.object as? NSWindow === welcome { welcome = nil; Store.shared.config.welcomed = true }
+        // Let AppKit finish closing and recheck in case Settings was reopened in the meantime.
+        DispatchQueue.main.async {
+            if self.settings == nil && self.welcome == nil && NSApp.activationPolicy() == .regular {
+                NSApp.setActivationPolicy(.accessory)
+                Apps.shared.refresh()
+            }
+            self.docks.forEach { $0.sync() }
+        }
     }
     /// BEN_KEO=1: tự cầm một app kéo qua lại trong 3 giây để xem và quay lại chuyển động.
     private func dragDemo() {
