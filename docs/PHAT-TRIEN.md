@@ -47,7 +47,9 @@ Trò chơi ở `Sources/Play.swift`: thêm một trò thì thêm vào `PlayKind`
 
 ## Bài đang phát
 
-`Sources/Player.swift` hỏi CoreAudio app nào đang phát ra tiếng (`audible`), rồi mới đọc tên bài: trình duyệt thì qua AppleScript (`tabScript`, chỉ giữ tab thuộc danh sách `sites`), VLC và QuickTime qua AppleScript, app khác tự khai là nhạc hoặc video thì lấy tên cửa sổ. Thêm một trang thì thêm vào `sites`. Nút dừng, chuyển bài trên trình duyệt gửi phím phát nhạc của bàn phím. Thử giao diện: `BEN_MEDIA=$'true\thttps://www.youtube.com/watch?v=…\tTên - YouTube'`; `BEN_MEDIA=nghe` để nghe thật khi có `BEN_MOUSE`.
+Tiện ích **Trình phát** giữ mã `music` trong cấu hình. `MediaSources.active()` đọc tiến trình có đầu ra âm thanh từ CoreAudio, rồi tìm ứng dụng chủ theo PID, vị trí tệp thực thi và mã ứng dụng. `MediaSelection` trong `Music.swift` đợi hai lần kiểm tra liên tiếp trước khi tự đổi nguồn. Người dùng có thể chọn một ứng dụng cụ thể trong `MusicPanel`. `MusicTileLayout` tính cả vị trí vẽ và vùng bấm theo cỡ tiện ích.
+
+`Player.swift` lọc địa chỉ thẻ theo `sites`. Trình phát Apple Music, Spotify, VLC và QuickTime nhận lệnh trực tiếp qua AppleScript. Các ứng dụng khác dùng phím điều khiển chung của macOS. Dockie chỉ lấy tên cửa sổ cho Firefox, Zen và các ứng dụng thuộc nhóm nhạc hoặc video. Đặt `BEN_MEDIA=nghe` để thử phát hiện âm thanh thật khi dùng `BEN_MOUSE`.
 
 ## Menu của từng app
 

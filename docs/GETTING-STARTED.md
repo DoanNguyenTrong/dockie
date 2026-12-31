@@ -53,6 +53,18 @@ In **Settings → Widgets**, select a workspace. **In Use** follows its dock ord
 
 With the dock enabled, drag a preview to the dock to place it. Drag a widget along the dock to reorder it or off the dock to remove it. The two sections update when you drop the widget. Press Escape to cancel.
 
+## Control media
+
+The **Music** widget is now **Media**. It keeps its position and size in each workspace. Dockie checks which regular apps have an active audio output, including apps outside the music and video categories. It reads process information without recording audio. Short alerts are usually ignored. An app that keeps an output stream open during silence can still appear active.
+
+- Hover over the default three-cell widget to reveal **Previous**, **Play/Pause** and **Next**. The two-cell size shows Play/Pause and Next. The four-cell size keeps all three controls visible. Click the artwork or title to open the panel at any size.
+- Use the menu at the top of the panel to follow a specific app until it quits or you select **Automatic**. Automatic mode follows newly active sources. Click the refresh arrow to check immediately.
+- Click the title or artwork **inside the panel** to bring the app forward. If Dockie finds multiple eligible browser tabs, use the overlapping squares to choose which title to show. Clicking that title focuses the matching tab if it is still open.
+
+Apple Music, Spotify, VLC and QuickTime support direct controls with **Automation** access. Drag the progress bar to seek when the player provides a duration. Other apps use macOS media keys with **Accessibility** access. Choosing an app or tab changes what Dockie shows. The system sends media keys to its active player, which can be a different app.
+
+Without track details, Dockie shows the app name and playback status. For Safari and supported Chromium browsers, Automation allows Dockie to check tab URLs and request titles for recognized media sites. Tab selection is an estimate. Dockie skips identifiable private windows, but Safari does not reliably identify them. Leave browser Automation off if you prefer to display only the browser name. Firefox and Zen use the visible window title for recognized media sites.
+
 ## Full-screen apps and AI usage
 
 Dockie hides in full-screen spaces. Hold the pointer at the bottom edge to bring the dock back. During full-screen playback that covers the screen, Dockie also suppresses notification bounces.
@@ -98,6 +110,10 @@ Tests/run.sh Tests/AppearanceTests.swift
 Tests/run.sh Tests/ThemeSearchTests.swift
 Tests/run.sh Tests/DisplayTests.swift
 Tests/run.sh Tests/WidgetSectionsTests.swift --drag
+Tests/run.sh Tests/MediaSourcesTests.swift
+Tests/run.sh Tests/MediaTests.swift
+Tests/run.sh Tests/MusicTileTests.swift
+Tests/run.sh Tests/PlayerTests.swift
 Tests/run.sh Tests/UpdaterTests.swift
 Tests/TinyASR.sh
 Tests/AppleSpeech.sh

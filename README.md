@@ -35,6 +35,8 @@ The **App Switcher → Icon size** slider resizes the whole row. At **128 pt**, 
 
 For an external monitor, enable **General → Show on all displays**. New installations turn this on by default. If the dock is hidden, move the pointer to the bottom center of that screen.
 
+The **Media** widget follows audio from apps across your Mac. Hover over the default three-cell widget for playback controls. Click the title or artwork to open the panel, then choose an app or **Automatic** at the top. For apps without direct controls, [macOS routes media keys to the active player](docs/GETTING-STARTED.md#control-media).
+
 For **text only**, turn on **Auto-transcribe** and turn off **Save audio** before starting. **Discard audio** stops a Dockie recording, removes the audio and keeps the live transcript available to copy. Copy temporary text before starting another recording or quitting.
 
 Dockie checks [stable GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases) for signed updates. Choose **Ask First**, **Update Automatically** or **Don’t Check** under **General → Updates**. Development commits are available by building from source.
@@ -73,7 +75,8 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 ## Có gì trong app
 
 - **44 giao diện.** Mười trang sử Việt từ Lạc Long Quân, trống đồng, Âu Lạc, Bạch Đằng tới Chăm Pa và triều Nguyễn. Rồi Hà Nội, Sài Gòn, Điện Biên Phủ, Huế, Đà Lạt, Cầu Rồng, Tết, sơn mài, gạch bông, Cyberpunk, Đế chế, khủng long, không gian, và các bản kính tối giản.
-- **11 tiện ích trên dock.** Bài đang phát từ Spotify, Apple Music, YouTube, SoundCloud và các trình phát khác, lịch kèm âm lịch, đồng hồ, thời tiết, tình trạng máy, hẹn giờ tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, hạn mức Claude và Codex, thú nuôi.
+- **11 tiện ích trên dock.** Trình phát, lịch kèm âm lịch, đồng hồ, thời tiết, tình trạng máy, hẹn giờ tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, hạn mức Claude và Codex, thú nuôi.
+- **Trình phát** tự nhận diện ứng dụng đang phát âm thanh. Rê chuột lên tiện ích ba ô để điều khiển. Bấm tên hoặc ảnh bìa rồi chọn ứng dụng ở đầu bảng hoặc chọn **Tự động**. Khi ứng dụng không hỗ trợ điều khiển trực tiếp, macOS chuyển phím điều khiển đến trình phát đang hoạt động.
 - **Menu theo từng app.** Bấm chuột phải là có lệnh của chính app đó, gồm cửa sổ mới, tab mới, mở gần đây và cả thanh menu.
 - **8 bạn thú.** Nuôi được ba con một lúc, sáu trò để chơi cùng.
 - Kéo thả để thêm, đổi chỗ, bỏ app và tiện ích, các biểu tượng trượt nhường chỗ cho nhau. Dock luôn hiện, tự ẩn, hoặc né cửa sổ. Cửa sổ nằm được giữa phong cảnh và thú.
@@ -101,7 +104,7 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy. Giao diện
 App không có tài khoản, không quảng cáo, không thu thập dữ liệu sử dụng. Bảng nhớ tạm chỉ nằm trong bộ nhớ và mất khi tắt app. Dockie xử lý lời nói trên máy. Khi bạn yêu cầu tải mô hình Apple Speech, macOS kết nối tới Apple. Các tính năng khác dùng mạng gồm
 
 - Thời tiết: gửi toạ độ thành phố bạn chọn, hoặc tên thành phố bạn tìm, tới [Open-Meteo](https://open-meteo.com).
-- Nhạc: tải ảnh bìa. Bài phát trên YouTube, SoundCloud thì hỏi đúng trang đó tên kênh và ảnh bìa. Khi tìm lời thì gửi tên bài, ca sĩ, album tới [LRCLIB](https://lrclib.net). Địa chỉ các tab khác không được lưu hay gửi đi đâu.
+- Trình phát dùng thông tin về ứng dụng đang xuất âm thanh, không thu âm. Tiện ích có thể tải ảnh bìa. Bài phát trên YouTube, SoundCloud thì hỏi đúng trang đó tên kênh và ảnh bìa. Khi tìm lời thì gửi tên bài, ca sĩ, album tới [LRCLIB](https://lrclib.net). Địa chỉ các tab khác không được lưu hay gửi đi đâu.
 - Dockie kiểm tra các [bản phát hành ổn định trên GitHub](https://github.com/DoanNguyenTrong/dockie/releases). Vào **Cài đặt → Chung → Cập nhật** để kiểm tra ngay, chọn hỏi trước khi cài, tự động cài hoặc tắt kiểm tra. Trước khi cài, Dockie đối chiếu chữ ký, mã định danh ứng dụng và phiên bản.
 - Khi bạn thêm tiện ích **Hạn mức AI**, Dockie hỏi các công cụ Claude Code và Codex trên máy để hiện mức sử dụng và thời gian làm mới. Các công cụ này dùng tài khoản đã đăng nhập để hỏi dịch vụ tương ứng.
 
