@@ -1,0 +1,225 @@
+import AppKit
+import SwiftUI
+
+struct RecordingsTab: View {
+    @Bindable private var store = Store.shared
+    @Bindable private var transcripts = Transcripts.shared
+    private let voice = Voice.shared
+
+    private var selected: URL? {
+        if let choice = transcripts.selected, voice.files.contains(choice) { return choice }
+        return voice.files.first
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(tr("Mô hình", "Model"), selection: $store.config.speechEngine) {
+                    ForEach(SpeechEngine.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                if store.config.speechEngine == .tinyASR {
+                    Picker(tr("Ngôn ngữ nói", "Spoken language"), selection: $store.config.tinyASRModel) {
+                        ForEach(TinyASRModel.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                } else {
+                    AppleLanguagePicker()
+                }
+                Toggle(tr("Tự động chuyển thành văn bản sau khi ghi", "Transcribe automatically after recording"),
+                       isOn: $store.config.autoTranscribe)
+                    .disabled(voice.on || voice.starting)
+            } header: {
+                Text(tr("Chuyển giọng nói thành văn bản", "Speech to Text"))
+            } footer: {
+                Text(store.config.autoTranscribe
+                     ? tr("Dockie tự ghi thay cho Voice Memos và lưu tệp văn bản cạnh bản ghi trong Nhạc/Dockie. Âm thanh được xử lý trên máy.",
+                          "Dockie records directly while this is on. Audio stays on this Mac and transcripts are saved beside recordings in Music/Dockie.")
+                     : tr("Chọn ngôn ngữ của bản ghi. TinyASR có sẵn trong Dockie. Cả hai mô hình đều xử lý trên máy.",
+                          "Choose the language spoken in the recording. TinyASR is built in. Both models run on this Mac."))
+            }
+
+            Section {
+                HStack {
+                    Button { voice.toggle() } label: {
+                        Label(voice.on ? tr("Dừng ghi", "Stop Recording") : tr("Ghi âm", "Record Audio"),
+                              systemImage: voice.on ? "stop.circle.fill" : "record.circle")
+                    }.tint(.red).disabled(voice.starting)
+                    if voice.starting { ProgressView().controlSize(.small) }
+                    if voice.on {
+                        TimelineView(.periodic(from: .now, by: 1)) { t in
+                            Text(VN.clock(voice.since.map { t.date.timeIntervalSince($0) } ?? 0)).monospacedDigit()
+                        }
+                    }
+                    Spacer()
+                    Text("⌃⌥M").foregroundStyle(.secondary)
+                }
+                if !voice.on && !voice.starting {
+                    SourcePickers(mic: $store.config.voiceMic, system: $store.config.voiceSystem)
+                    if !store.config.autoTranscribe { MemosRow() }
+                }
+                if !voice.error.isEmpty { Text(voice.error).foregroundStyle(.secondary) }
+                if voice.denied && store.config.voiceMic {
+                    Button(tr("Mở phần Micro", "Open Microphone Settings")) { openPrivacy("Microphone") }
+                }
+                if ScreenAccess.shared.missing && store.config.voiceSystem { AccessNote() }
+            } header: { Text(tr("Nguồn ghi", "Audio Sources")) }
+
+            Section {
+                if let url = selected {
+                    Picker(tr("Bản ghi", "Recording"), selection: Binding(get: { url }, set: { transcripts.selected = $0 })) {
+                        ForEach(voice.files, id: \.self) { Text($0.lastPathComponent).tag($0) }
+                    }
+                    TranscriptDetail(request: TranscriptRequest(audio: url, model: store.config.speechModel))
+                        .id(TranscriptRequest(audio: url, model: store.config.speechModel))
+                } else {
+                    Text(tr("Chưa có bản ghi trong Nhạc/Dockie. Để chuyển thành văn bản, hãy ghi bằng Dockie.",
+                            "No recordings in Music/Dockie yet. Record with Dockie to create a transcript."))
+                        .foregroundStyle(.secondary)
+                }
+            } header: { Text(tr("Bản ghi và văn bản", "Recordings and Transcripts")) }
+        }
+        .onAppear { voice.reload() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !voice.on && !voice.starting { voice.reload() }
+        }
+    }
+}
+
+private struct AppleLanguagePicker: View {
+    @Bindable private var store = Store.shared
+    @State private var languages: [AppleSpeech.Language]?
+    @State private var download: Task<Void, Never>?
+    @State private var failed = false
+
+    private func name(_ id: String) -> String {
+        AppLanguage.current.locale.localizedString(forIdentifier: id) ?? id
+    }
+
+    var body: some View {
+        Group {
+            if let languages, !languages.isEmpty {
+                let chosen = store.config.appleSpeechLanguage
+                Picker(tr("Ngôn ngữ nói", "Spoken language"), selection: $store.config.appleSpeechLanguage) {
+                    ForEach(languages) { language in
+                        Text(name(language.id) + (language.installed ? "" : " ↓")).tag(language.id)
+                    }
+                }
+                .disabled(download != nil)
+                .onChange(of: chosen) { failed = false }
+                if languages.first(where: { $0.id == chosen })?.installed != true {
+                    HStack {
+                        Text(failed ? TranscriptionFailure.download.message : tr("Cần tải mô hình từ Apple một lần.", "Download this model once from Apple."))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if let download {
+                            ProgressView().controlSize(.small)
+                            Button(tr("Huỷ", "Cancel")) { download.cancel() }
+                        } else {
+                            Button(tr("Tải về", "Download")) {
+                                failed = false
+                                download = Task {
+                                    defer { download = nil }
+                                    do {
+                                        try await AppleSpeech.install(chosen)
+                                        self.languages = await AppleSpeech.languages()
+                                    } catch { failed = !Task.isCancelled }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if languages == nil {
+                ProgressView().controlSize(.small)
+            } else {
+                Text(TranscriptionFailure.model.message).foregroundStyle(.secondary)
+            }
+        }.task {
+            let list = await AppleSpeech.languages()
+            guard !Task.isCancelled else { return }
+            if !list.contains(where: { $0.id == store.config.appleSpeechLanguage }),
+               let first = list.first(where: \.installed) ?? list.first {
+                store.config.appleSpeechLanguage = first.id
+            }
+            languages = list
+        }
+        .onDisappear { download?.cancel() }
+    }
+}
+
+private struct TranscriptDetail: View {
+    let request: TranscriptRequest
+    private let transcripts = Transcripts.shared
+    @State private var text = ""
+    @State private var copied = false
+    @State private var readFailed = false
+
+    var body: some View {
+        let busy = transcripts.contains(request)
+        let unsaved = transcripts.unsaved[request]
+        let voice = Voice.shared
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button { voice.play(request.audio) } label: {
+                    Image(systemName: voice.playing == request.audio ? "stop.fill" : "play.fill")
+                }.disabled(voice.on || voice.starting).accessibilityLabel(tr("Phát hoặc dừng", "Play or stop"))
+                Button { NSWorkspace.shared.activateFileViewerSelecting([request.audio]) } label: {
+                    Image(systemName: "folder")
+                }.accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
+                Text(request.model.title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                if busy {
+                    ProgressView().controlSize(.small)
+                    Text(transcripts.active == request ? tr("Đang chép…", "Transcribing…") : tr("Đang chờ", "Queued"))
+                    Button(tr("Huỷ", "Cancel")) { transcripts.cancel(request) }
+                } else if !text.isEmpty {
+                    Button(copied ? tr("Đã chép", "Copied") : tr("Sao chép", "Copy")) {
+                        NSPasteboard.general.clearContents()
+                        copied = NSPasteboard.general.setString(text, forType: .string)
+                    }
+                    if unsaved == nil {
+                        Button(tr("Mở .txt", "Open .txt")) { NSWorkspace.shared.open(request.output) }
+                    }
+                } else if !readFailed {
+                    Button(transcripts.failures[request] == nil ? tr("Chuyển thành văn bản", "Transcribe") : tr("Thử lại", "Retry")) {
+                        transcripts.enqueue(request)
+                    }.buttonStyle(.borderedProminent)
+                }
+            }
+            if let failure = transcripts.failures[request] {
+                Text(failure.message).foregroundStyle(.secondary)
+            } else if readFailed {
+                Text(tr("Không đọc được tệp văn bản đã lưu.", "Couldn’t read the saved transcript.")).foregroundStyle(.secondary)
+            } else if unsaved != nil {
+                Text(tr("Không lưu được tệp. Hãy sao chép văn bản.", "Couldn’t save the file. Copy the text to keep it.")).foregroundStyle(.secondary)
+            }
+            if !text.isEmpty {
+                Text(text).textSelection(.enabled).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            }
+        }.task(id: busy) {
+            guard !busy else { return }
+            if let unsaved { text = unsaved; return }
+            guard FileManager.default.fileExists(atPath: request.output.path) else { return }
+            let saved = await Task.detached { [request] in try? String(contentsOf: request.output, encoding: .utf8) }.value
+            guard !Task.isCancelled else { return }
+            text = saved ?? ""
+            readFailed = text.isEmpty
+        }
+    }
+}
+
+/// Quick route from a recent recording to its transcript. Reopen saved text without re-running inference.
+struct TranscriptButton: View {
+    let audio: URL
+    var body: some View {
+        let transcripts = Transcripts.shared
+        let request = TranscriptRequest(audio: audio, model: Store.shared.config.speechModel)
+        let title = tr("Chuyển thành văn bản hoặc xem bản đã lưu", "Transcribe or view saved text")
+        Button {
+            transcripts.selected = audio
+            if transcripts.unsaved[request] == nil { transcripts.enqueue(request) }
+            AppDelegate.shared.openSettings(.recordings)
+        } label: {
+            if transcripts.contains(request) { ProgressView().controlSize(.mini) }
+            else { Image(systemName: "text.bubble") }
+        }.buttonStyle(Ghost(pad: 6)).help(title).accessibilityLabel(title)
+    }
+}

@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-enum Tab: String, CaseIterable, Identifiable { case look, dock, widgets, workspaces, general
+enum Tab: String, CaseIterable, Identifiable { case look, dock, widgets, workspaces, recordings, general
     var id: String { rawValue }
-    var title: String { switch self { case .look: tr("Giao diện", "Appearance"); case .dock: "Dock"; case .widgets: tr("Tiện ích", "Widgets"); case .workspaces: tr("Không gian", "Workspaces"); case .general: tr("Chung", "General") } }
-    var symbol: String { switch self { case .look: "paintpalette"; case .dock: "dock.rectangle"; case .widgets: "square.grid.2x2"; case .workspaces: "square.stack"; case .general: "gearshape" } }
+    var title: String { switch self { case .look: tr("Giao diện", "Appearance"); case .dock: "Dock"; case .widgets: tr("Tiện ích", "Widgets"); case .workspaces: tr("Không gian", "Workspaces"); case .recordings: WidgetKind.voice.title; case .general: tr("Chung", "General") } }
+    var symbol: String { switch self { case .look: "paintpalette"; case .dock: "dock.rectangle"; case .widgets: "square.grid.2x2"; case .workspaces: "square.stack"; case .recordings: "waveform"; case .general: "gearshape" } }
 }
 @Observable final class SettingsNav { var tab: Tab? = .look }
 
@@ -14,7 +14,7 @@ struct SettingsView: View {
         NavigationSplitView {
             List(Tab.allCases, selection: $nav.tab) { Label($0.title, systemImage: $0.symbol).tag($0) }.navigationSplitViewColumnWidth(170)
         } detail: {
-            Group { switch nav.tab ?? .look { case .look: LookTab(); case .dock: DockTab(); case .widgets: WidgetTab(); case .workspaces: WorkspaceTab(); case .general: GeneralTab() } }
+            Group { switch nav.tab ?? .look { case .look: LookTab(); case .dock: DockTab(); case .widgets: WidgetTab(); case .workspaces: WorkspaceTab(); case .recordings: RecordingsTab(); case .general: GeneralTab() } }
                 .formStyle(.grouped).navigationTitle((nav.tab ?? .look).title)
         }.frame(minWidth: 720, minHeight: 520)
             .environment(\.locale, AppLanguage.current.locale)

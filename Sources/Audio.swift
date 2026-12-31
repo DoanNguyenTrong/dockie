@@ -68,6 +68,7 @@ struct SoundDevice: Identifiable, Equatable { var id: String; var name: String }
 /// Ghi micro đã chọn, tiếng của máy, hoặc cả hai vào một tệp m4a.
 final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, SCStreamOutput, SCStreamDelegate {
     private let q = DispatchQueue(label: "ben.sound"), url: URL, temp: URL, both: Bool
+    private(set) var savedURL: URL?
     private var writer: AVAssetWriter, micIn: AVAssetWriterInput?, sysIn: AVAssetWriterInput?
     private var session: AVCaptureSession?, stream: SCStream?
     private var begun = false, ended = false, watch: [NSObjectProtocol] = []
@@ -117,10 +118,18 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         guard ok else { writer.cancelWriting(); try? FileManager.default.removeItem(at: temp); return false }
         await writer.finishWriting()
         guard writer.status == .completed else { return false }
-        guard both else { return true }
-        do { try await Mixer.mix(temp, to: url); try? FileManager.default.removeItem(at: temp); return true } catch {
+        guard both else { savedURL = url; return true }
+        do {
+            try await Mixer.mix(temp, to: url)
+            try? FileManager.default.removeItem(at: temp)
+            savedURL = url
+            return true
+        } catch {
             // Trộn hỏng thì vẫn giữ bản hai rãnh, không để mất tiếng.
-            return (try? FileManager.default.moveItem(at: temp, to: url.deletingPathExtension().appendingPathExtension("mov"))) != nil
+            let fallback = url.deletingPathExtension().appendingPathExtension("mov")
+            guard (try? FileManager.default.moveItem(at: temp, to: fallback)) != nil else { return false }
+            savedURL = fallback
+            return true
         }
     }
     func captureOutput(_ o: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {

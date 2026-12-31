@@ -92,6 +92,14 @@ struct Config: Codable {
     var voiceMic = true
     var voiceSystem = false
     var voiceMemos = true      // đưa bản ghi vào app Ghi âm của macOS
+    var autoTranscribe = false
+    var speechEngine = SpeechEngine.tinyASR
+    var tinyASRModel = TinyASRModel.vi
+    var appleSpeechLanguage = "en-US"
+    var speechModel: SpeechModel {
+        speechEngine == .tinyASR ? .tinyASR(tinyASRModel) : .apple(appleSpeechLanguage)
+    }
+    var useVoiceMemos: Bool { voiceMemos && voiceMic && !voiceSystem && !autoTranscribe }
     var recCursor = true
     var addedCapture = false
     var pets: [PetData] = []

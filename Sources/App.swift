@@ -179,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item?.button?.contentTintColor = on ? .systemRed : nil
     }
     func show(_ k: WidgetKind, key: Bool = false) {
+        if k == .voice && docks.isEmpty { openSettings(.recordings); return }
         guard let c = docks.first, let s = c.slot(id: "w:" + k.rawValue) ?? c.state.slots.first else { return }
         Popup.shared.show(.widget(k), c, s, key: key)
     }
@@ -529,6 +530,7 @@ extension AppDelegate: NSMenuDelegate {
         m.addItem(.separator())
         if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show Pets") : tr("Ẩn thú", "Hide Pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
         if Updater.shared.step == .ready { m.act(tr("Cài bản \(Updater.shared.release?.version ?? "") và mở lại", "Install \(Updater.shared.release?.version ?? "") and Relaunch"), "arrow.down.circle") { Updater.shared.install() } }
+        m.act(tr("Ghi âm và văn bản…", "Recordings and Transcripts…"), "waveform") { self.openSettings(.recordings) }
         m.act(tr("Cài đặt…", "Settings…"), "gearshape") { self.openSettings() }.keyEquivalent = ","
         m.act(tr("Thoát Dockie", "Quit Dockie"), "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
     }

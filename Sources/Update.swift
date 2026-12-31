@@ -40,7 +40,7 @@ import SwiftUI
     }
     /// Không cài lúc đang quay, ghi âm, hẹn giờ, mở cửa sổ của app, hay vừa chạm chuột và bàn phím.
     private var quiet: Bool {
-        !Capture.shared.on && !Voice.shared.on && !Focus.shared.active && !Popup.shared.isOpen && !NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
+        !Capture.shared.on && !Voice.shared.on && !Voice.shared.starting && !Transcripts.shared.isBusy && !Focus.shared.active && !Popup.shared.isOpen && !NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
             && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > (Double(Self.env["BEN_IDLE"] ?? "") ?? 120)
     }
 
