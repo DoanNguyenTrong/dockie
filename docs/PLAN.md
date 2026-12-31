@@ -1,0 +1,9 @@
+# Dockie implementation plan
+
+Work on `dev` in independently reviewable commits. Keep the native SwiftUI/AppKit app for Apple silicon and macOS 26+.
+
+1. **Rename the app.** Use Dockie for the bundle, executable, menus, permissions, media destinations, installer and update target. Preserve access to the previous configuration and keep existing capture files intact. Keep the existing test environment variables.
+2. **Add language selection.** Offer Tiếng Việt and English in Settings → General. Persist the choice, update open UI, and localize menus, panels, dates, settings, themes and permission descriptions. Leave user-entered workspace names and external app content intact.
+3. **Add local speech-to-text.** Pin and build Telegram TinyASR, include distinct model packs with the app and verify them at build time. Expose a model selector and optional automatic transcription. Support manual transcription of saved recordings, progress, cancellation, retry, viewing and copying text. Keep audio local and retain it if transcription fails. Explain when Dockie must record directly instead of delegating to Voice Memos.
+4. **Support two independent interfaces.** Put Dock and Quick Access switches in Settings → Appearance. Keep Dock enabled by default and make the global shortcut opt-in. Restore the macOS Dock and reserved window space when Dockie’s dock is off. Keep the menu bar settings available in all four combinations. Use Option+Tab and Shift+Option+Tab to cycle individual windows, release Option to select and Escape to cancel. Show how to grant Accessibility when needed.
+5. **Verify and document.** Build and check the signed bundle, exercise configuration upgrades, both languages, switcher navigation and dock lifecycle in an isolated profile, and run actual speech recognition against generated speech. Run the app’s existing self-tests where practical. Document dependencies, controls, storage and any checks that require interactive permissions.
