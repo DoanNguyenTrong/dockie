@@ -53,7 +53,7 @@ struct RecordingsTab: View {
                     Text("⌃⌥M").foregroundStyle(.secondary)
                 }
                 if !voice.on && !voice.starting {
-                    SourcePickers(mic: $store.config.voiceMic, system: $store.config.voiceSystem)
+                    SourcePickers(mic: $store.config.voiceMic, system: $store.config.voiceSystem, deviceWidth: 340)
                     if !store.config.autoTranscribe { MemosRow() }
                 }
                 if !voice.error.isEmpty { Text(voice.error).foregroundStyle(.secondary) }
@@ -68,8 +68,8 @@ struct RecordingsTab: View {
                     Picker(tr("Bản ghi", "Recording"), selection: Binding(get: { url }, set: { transcripts.selected = $0 })) {
                         ForEach(voice.files, id: \.self) { Text($0.lastPathComponent).tag($0) }
                     }
-                    TranscriptDetail(request: TranscriptRequest(audio: url, model: store.config.speechModel))
-                        .id(TranscriptRequest(audio: url, model: store.config.speechModel))
+                    let request = TranscriptRequest(audio: url, model: store.config.speechModel)
+                    TranscriptDetail(request: request).id(request)
                 } else {
                     Text(tr("Chưa có bản ghi trong Nhạc/Dockie. Để chuyển thành văn bản, hãy ghi bằng Dockie.",
                             "No recordings in Music/Dockie yet. Record with Dockie to create a transcript."))

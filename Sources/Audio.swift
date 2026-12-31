@@ -179,6 +179,7 @@ enum Mixer {
 struct SourcePickers: View {
     @Binding var mic: Bool
     @Binding var system: Bool
+    var deviceWidth: CGFloat = 210
     @Bindable private var st = Store.shared
     var body: some View {
         let io = AudioIO.shared
@@ -196,7 +197,7 @@ struct SourcePickers: View {
         }.font(.system(size: 13)).onAppear { io.reload() }
     }
     private func line<C: View>(_ t: String, _ icon: String, _ b: Binding<String>, @ViewBuilder _ c: () -> C) -> some View {
-        HStack(spacing: 8) { Image(systemName: icon).frame(width: 18); Text(t); Spacer(minLength: 12); Picker("", selection: b) { c() }.labelsHidden().frame(maxWidth: 210, alignment: .trailing).accessibilityLabel(t) }
+        HStack(spacing: 8) { Image(systemName: icon).frame(width: 18); Text(t); Spacer(minLength: 12); Picker("", selection: b) { c() }.labelsHidden().frame(maxWidth: deviceWidth, alignment: .trailing).accessibilityLabel(t) }
     }
 }
 
