@@ -1,6 +1,7 @@
 import AppKit
 import CoreAudio
 import Darwin
+import os
 
 /// CoreAudio reports output activity, not playback metadata or audio samples.
 enum MediaSources {
@@ -54,6 +55,8 @@ enum MediaSources {
         return nil
     }
 
+    private static let safariStatus = OSAllocatedUnfairLock(initialState: SafariAudioIndicator.History())
+
     static func active() -> Set<String> {
         let output = processes().filter { object in
             var active: UInt32 = 0
@@ -65,13 +68,27 @@ enum MediaSources {
             return App(id: app.bundleIdentifier, pid: app.processIdentifier,
                        path: app.bundleURL?.path, policy: app.activationPolicy)
         }
-        return Set(output.compactMap { object -> String? in
+        let sources = Set(output.compactMap { object -> String? in
             var pid: pid_t = 0
             guard read(object, kAudioProcessPropertyPID, into: &pid), pid > 0, pid != getpid() else { return nil }
             var raw: Unmanaged<CFString>?
             let id = read(object, kAudioProcessPropertyBundleID, into: &raw) ? raw?.takeRetainedValue() as String? : nil
             return owner(id: id, pid: pid, executable: executablePath(pid), running: running)
         })
+        guard sources.contains("com.apple.Safari"), let safari = running.first(where: { $0.id == "com.apple.Safari" }) else {
+            return sources
+        }
+        let indicator = SafariAudioIndicator.read(pid: safari.pid)
+        let playing = safariStatus.withLock {
+            $0.resolve(indicator, pid: safari.pid, now: ProcessInfo.processInfo.systemUptime)
+        }
+        return playbackSources(sources, safari: playing)
+    }
+
+    static func playbackSources(_ outputs: Set<String>, safari: Bool?) -> Set<String> {
+        // WebKit can leave its CoreAudio stream running indefinitely after pause.
+        // Only override that signal when Safari exposes a recognizable toolbar.
+        safari == false ? outputs.subtracting(["com.apple.Safari"]) : outputs
     }
 
     /// Helpers without a Launch Services entry still have an executable path.
@@ -104,5 +121,70 @@ enum MediaSources {
             guard let pointer = bytes.baseAddress else { return false }
             return AudioObjectGetPropertyData(object, &property, 0, nil, &size, pointer) == noErr && Int(size) == bytes.count
         }
+    }
+}
+
+/// Read Safari's audio button, including when it represents a background tab.
+/// Only descend into toolbar groups. Never request text, URLs or web content.
+enum SafariAudioIndicator {
+    // An occasional AX timeout must not turn a confirmed pause into a resume.
+    // An explicit signal always wins. Fall back to CoreAudio after two missed polls.
+    struct History {
+        private var paused: (pid: pid_t, time: TimeInterval)?
+
+        mutating func resolve(_ indicator: Bool?, pid: pid_t, now: TimeInterval) -> Bool? {
+            if indicator == nil, let paused, paused.pid == pid, now - paused.time < 2.5 { return false }
+            paused = indicator == false ? (pid, now) : nil
+            return indicator
+        }
+    }
+
+    static func state(in toolbars: [Set<String>?]) -> Bool? {
+        if toolbars.contains(where: { $0?.contains("UnifiedField._audioIndicator") == true }) { return true }
+        guard !toolbars.isEmpty, toolbars.allSatisfy({ $0?.contains("ReloadButton") == true }) else { return nil }
+        return false
+    }
+
+    static func read(pid: pid_t) -> Bool? {
+        guard AXIsProcessTrusted() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.08)
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.15
+        guard let windows: [AXUIElement] = Apps.ax(app, kAXWindowsAttribute) else { return nil }
+        let fields = [kAXRoleAttribute, kAXIdentifierAttribute] as CFArray
+        func controls(_ toolbar: AXUIElement) -> Set<String>? {
+            var ids = Set<String>()
+            var groups = [toolbar]
+            var remaining = 100
+            while let group = groups.popLast() {
+                guard ProcessInfo.processInfo.systemUptime < deadline,
+                      let children: [AXUIElement] = Apps.ax(group, kAXChildrenAttribute) else { return nil }
+                for item in children {
+                    remaining -= 1
+                    var values: CFArray?
+                    guard remaining >= 0, ProcessInfo.processInfo.systemUptime < deadline,
+                          AXUIElementCopyMultipleAttributeValues(item, fields, [], &values) == .success,
+                          let attributes = values as? [Any], attributes.count == 2 else { return nil }
+                    if attributes[0] as? String == kAXGroupRole { groups.append(item) }
+                    if let id = attributes[1] as? String {
+                        ids.insert(id)
+                        if id == "UnifiedField._audioIndicator" { return ids }
+                    }
+                }
+            }
+            return ids
+        }
+        var bars: [Set<String>?] = []
+        for window in windows {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { return nil }
+            guard let role: String = Apps.ax(window, kAXSubroleAttribute), role == kAXStandardWindowSubrole else { continue }
+            guard let children: [AXUIElement] = Apps.ax(window, kAXChildrenAttribute),
+                  let toolbar = children.first(where: { Apps.ax($0, kAXRoleAttribute) as String? == kAXToolbarRole })
+            else { bars.append(nil); continue }
+            let ids = controls(toolbar)
+            if ids?.contains("UnifiedField._audioIndicator") == true { return true }
+            bars.append(ids)
+        }
+        return state(in: bars)
     }
 }

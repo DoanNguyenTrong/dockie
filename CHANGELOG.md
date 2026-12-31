@@ -10,6 +10,7 @@
 - Bảng ⌘Tab giữ một hàng biểu tượng, có thể hiện số thông báo và tên ứng dụng đang chọn bên dưới. Các cảnh động tuân theo tuỳ chọn Giảm chuyển động của macOS.
 - Giao diện ⌘Tab cần quyền Trợ năng. Bảng co giãn theo cỡ biểu tượng. Dockie xử lý phím tắt và các cú bấm trên bảng thu gọn từ 56 đến 127 pt. Ở 128 pt, macOS xử lý việc chuyển ứng dụng. Dockie xuất hiện trong bảng này khi bạn mở Cài đặt hoặc màn hình chào.
 - Đổi tiện ích **Nhạc** thành **Trình phát**, giữ nguyên vị trí và kích thước. Tiện ích tự nhận diện ứng dụng đang phát âm thanh, cho chọn nguồn hoặc thẻ trình duyệt và hiện nút điều khiển khi rê chuột lên tiện ích ba ô.
+- Sửa lỗi nút phát của Safari đổi lại thành nút tạm dừng sau năm giây. Khi có quyền Trợ năng, Dockie kiểm tra biểu tượng âm thanh trên thanh công cụ của Safari để biết khi nào trình duyệt đã ngừng phát.
 - Nút phát và tạm dừng phản hồi ngay trên dock và trong bảng Trình phát. Dockie kiểm tra lại trạng thái phát và giữ ứng dụng vừa tạm dừng để bạn có thể phát tiếp.
 - Chuyển ghi âm thành văn bản ngay trên Mac với Telegram TinyASR đi kèm hoặc Apple Speech. Chọn ngôn ngữ nói, xem và sao chép lời ngay khi đang ghi. Dockie lưu bản chép lời hoàn chỉnh sau khi dừng.
 - Thêm tuỳ chọn **Tự nhận diện** ngôn ngữ nói bằng TinyLID ngay trên máy.

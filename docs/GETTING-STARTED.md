@@ -64,6 +64,8 @@ The **Music** widget is now **Media**. It keeps its position and size in each wo
 
 Apple Music, Spotify, VLC and QuickTime support direct controls with **Automation** access. Drag the progress bar to seek when the player provides a duration. Other apps use macOS media keys with **Accessibility** access. Choosing an app or tab changes what Dockie shows. The system sends media keys to its active player, which can be a different app.
 
+Safari can keep its audio output open after you pause. With **Accessibility** access, Dockie checks for the audio indicator in Safari’s toolbar, including when a background tab is playing. This check reads toolbar control identifiers only. If the toolbar is unavailable, Dockie falls back to macOS audio activity.
+
 Without track details, Dockie shows the app name and playback status. For Safari and supported Chromium browsers, Automation allows Dockie to check tab URLs and request titles for recognized media sites. Tab selection is an estimate. Dockie skips identifiable private windows, but Safari does not reliably identify them. Leave browser Automation off if you prefer to display only the browser name. Firefox and Zen use the visible window title for recognized media sites.
 
 ## Full-screen apps and AI usage

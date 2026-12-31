@@ -157,5 +157,25 @@ import AppKit
         safari.heard([browser.id])
         precondition(safari.buttonPlaying && safari.playing)
         print("Passed browser pause and resume with a delayed output change.")
+
+        // Reproduce Safari leaving the WebKit stream running through both toggles.
+        let streaming = Music(monitoring: false)
+        let output: Set<String> = [browser.id]
+        streaming.heard(output, immediate: true)
+        let webPause = streaming.beginToggle()
+        streaming.heard(output)
+        for _ in 0..<8 {
+            streaming.heard(MediaSources.playbackSources(output, safari: false))
+            streaming.apply("", from: browser, audible: streaming.playing)
+        }
+        streaming.cancelToggle(webPause)
+        precondition(streaming.hasTrack && !streaming.playing && !streaming.buttonPlaying)
+        let webResume = streaming.beginToggle()
+        streaming.heard(MediaSources.playbackSources(output, safari: false))
+        precondition(!streaming.playing && streaming.buttonPlaying)
+        streaming.heard(MediaSources.playbackSources(output, safari: true))
+        streaming.cancelToggle(webResume)
+        precondition(streaming.playing && streaming.buttonPlaying)
+        print("Passed Safari pause beyond the timeout and resume with continuous CoreAudio output.")
     }
 }

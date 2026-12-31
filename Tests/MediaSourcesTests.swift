@@ -37,5 +37,33 @@ import AppKit
         precondition(App(id: "org.example.Daemon", pid: 903, path: nil, policy: .prohibited) == nil)
         precondition(App(id: nil, pid: 904, path: nil, policy: .regular) == nil)
         print("Passed system, daemon, unnamed process and self-exclusion checks.")
+
+        // Safari's output process can outlive playback by more than five seconds.
+        let quiet: Set<String> = ["ReloadButton", "ShareButton"]
+        let audible: Set<String> = ["UnifiedField._audioIndicator", "ReloadButton"]
+        precondition(SafariAudioIndicator.state(in: [quiet]) == false)
+        precondition(SafariAudioIndicator.state(in: [quiet, audible]) == true)
+        precondition(SafariAudioIndicator.state(in: [nil, audible]) == true)
+        precondition(SafariAudioIndicator.state(in: [quiet, nil]) == nil)
+        precondition(SafariAudioIndicator.state(in: [[], ["ShareButton"]]) == nil)
+        precondition(SafariAudioIndicator.state(in: []) == nil)
+        let mixed: Set<String> = [safari.id, editor.id]
+        precondition(MediaSources.playbackSources(mixed, safari: false) == [editor.id])
+        precondition(MediaSources.playbackSources(mixed, safari: nil) == mixed)
+        precondition(MediaSources.playbackSources(mixed, safari: true) == mixed)
+        precondition(MediaSources.playbackSources([], safari: true).isEmpty)
+        print("Passed Safari toolbar detection, multiple windows, other outputs and CoreAudio fallback.")
+
+        var history = SafariAudioIndicator.History()
+        precondition(history.resolve(nil, pid: 103, now: 0) == nil)
+        precondition(history.resolve(false, pid: 103, now: 1) == false)
+        precondition(history.resolve(nil, pid: 103, now: 2) == false)
+        precondition(history.resolve(true, pid: 103, now: 2.1) == true)
+        precondition(history.resolve(nil, pid: 103, now: 2.2) == nil)
+        precondition(history.resolve(false, pid: 103, now: 3) == false)
+        precondition(history.resolve(nil, pid: 103, now: 6) == nil)
+        precondition(history.resolve(false, pid: 103, now: 7) == false)
+        precondition(history.resolve(nil, pid: 104, now: 8) == nil)
+        print("Passed transient toolbar timeouts, immediate resume, prolonged unavailability and Safari relaunch.")
     }
 }
