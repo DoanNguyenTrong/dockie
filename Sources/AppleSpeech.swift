@@ -58,16 +58,44 @@ enum AppleSpeech {
         let audio: Audio
         do { audio = try await Audio(url, format: format) }
         catch { try Task.checkCancellation(); throw AppleSpeechError.audio }
+        let input = AsyncThrowingStream<AnalyzerInput, Error>(unfolding: { try await audio.next() })
+        return try await recognize(module, input: input)
+    }
+
+    /// The recording pipeline supplies mono 16 kHz Float samples. Convert on demand
+    /// so a long recording doesn't build up a second queue of audio buffers.
+    @concurrent static func stream(_ input: AsyncStream<[Float]>, language id: String,
+                                   update: @escaping @Sendable (String) -> Void) async throws {
+        guard try await language(id).installed else { throw AppleSpeechError.notInstalled }
+        let module = SpeechTranscriber(locale: Locale(identifier: id), preset: .progressiveTranscription)
+        guard let format = await module.availableCompatibleAudioFormats.first(where: {
+            $0.sampleRate == 16_000 && $0.channelCount == 1 && $0.commonFormat == .pcmFormatInt16
+        }) else { throw AppleSpeechError.unavailable }
+        let buffers = input.filter { !$0.isEmpty }.map { samples in
+            try Task.checkCancellation()
+            guard let count = AVAudioFrameCount(exactly: samples.count),
+                  let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count),
+                  let channel = pcm.int16ChannelData?[0] else { throw AppleSpeechError.audio }
+            pcm.frameLength = count
+            for (i, sample) in samples.enumerated() {
+                let value = sample.isFinite ? min(1, max(-1, sample)) : 0
+                channel[i] = Int16((value * Float(Int16.max)).rounded())
+            }
+            return AnalyzerInput(buffer: pcm)
+        }
+        _ = try await recognize(module, input: buffers, update: update)
+    }
+
+    private static func recognize<Input: AsyncSequence & Sendable>(
+        _ module: SpeechTranscriber, input: Input, update: (@Sendable (String) -> Void)? = nil
+    ) async throws -> String where Input.Element == AnalyzerInput {
         let analyzer = SpeechAnalyzer(modules: [module])
         return try await withTaskCancellationHandler {
+            async let text = collect(module, update: update)
             do {
                 try Task.checkCancellation()
-                async let text = collect(module)
-                let input = AsyncThrowingStream<AnalyzerInput, Error>(unfolding: { try await audio.next() })
-                guard let end = try await analyzer.analyzeSequence(input) else {
-                    await analyzer.cancelAndFinishNow()
-                    throw AppleSpeechError.noSpeech
-                }
+                guard let end = try await analyzer.analyzeSequence(input) else { throw AppleSpeechError.noSpeech }
+                try Task.checkCancellation()
                 try await analyzer.finalizeAndFinish(through: end)
                 let transcript = try await text
                 try Task.checkCancellation()
@@ -83,13 +111,22 @@ enum AppleSpeech {
         }
     }
 
-    private static func collect(_ module: SpeechTranscriber) async throws -> String {
-        var text = ""
-        for try await result in module.results where result.isFinal {
+    private static func collect(_ module: SpeechTranscriber, update: (@Sendable (String) -> Void)?) async throws -> String {
+        var committed = "", previous = ""
+        for try await result in module.results {
             try Task.checkCancellation()
-            text += String(result.text.characters)
+            // Volatile results replace the current phrase. Append it only once it is final.
+            let phrase = String(result.text.characters)
+            if result.isFinal { committed += phrase }
+            if let update {
+                let snapshot = (result.isFinal ? committed : committed + phrase).trimmingCharacters(in: .whitespacesAndNewlines)
+                if snapshot != previous {
+                    previous = snapshot
+                    update(snapshot)
+                }
+            }
         }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return committed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Pull a single PCM buffer at a time and mix every audio track. This also
