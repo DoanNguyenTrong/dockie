@@ -1,5 +1,6 @@
 import AppKit
 import CoreAudio
+import os
 
 /// Nguồn phát ngoài Spotify và Apple Music: trang nhạc, video trong trình duyệt và các trình phát khác.
 /// Cách làm: hỏi CoreAudio app nào đang phát ra tiếng, rồi mới đọc tên tab hoặc tên cửa sổ của đúng app đó.
@@ -16,11 +17,13 @@ enum Player {
         default: chromium.contains(id) ? .chromium : gecko.contains(id) || isPlayer(id) ? .window : nil }
     }
     /// App tự khai với macOS là app nhạc hoặc video: IINA, TIDAL, Deezer…
-    nonisolated(unsafe) private static var known: [String: Bool] = [:]
+    private static let known = OSAllocatedUnfairLock(initialState: [String: Bool]())
     private static func isPlayer(_ id: String) -> Bool {
-        if let k = known[id] { return k }
+        if let k = known.withLock({ $0[id] }) { return k }
         let u = url(id), c = u.flatMap(Bundle.init(url:))?.infoDictionary?["LSApplicationCategoryType"] as? String
-        let r = c == "public.app-category.music" || c == "public.app-category.video"; known[id] = r; return r
+        let r = c == "public.app-category.music" || c == "public.app-category.video"
+        known.withLock { $0[id] = r }
+        return r
     }
 
     /// Hỏi app đang chạy trước, vì app để ngoài thư mục Applications có thể chưa có trong danh mục của macOS.
@@ -57,29 +60,64 @@ enum Player {
         ("zingmp3.vn", "Zing MP3"), ("nhaccuatui.com", "NhacCuaTui"), ("tidal.com", "TIDAL"), ("deezer.com", "Deezer"), ("bandcamp.com", "Bandcamp"), ("mixcloud.com", "Mixcloud"),
         ("vimeo.com", "Vimeo"), ("twitch.tv", "Twitch"), ("netflix.com", "Netflix"), ("dailymotion.com", "Dailymotion"), ("bilibili.com", "Bilibili"), ("tiktok.com", "TikTok")]
     static func site(_ url: String) -> String? {
-        guard let h = URLComponents(string: url)?.host?.lowercased() else { return nil }
+        guard url.rangeOfCharacter(from: .controlCharacters) == nil, !url.contains(where: { $0.isWhitespace || $0 == "\\" }),
+              let c = URLComponents(string: url), let scheme = c.scheme?.lowercased(),
+              scheme == "https" || scheme == "http", c.user == nil, c.password == nil,
+              let h = c.host?.lowercased() else { return nil }
         return sites.first { h == $0.host || h.hasSuffix("." + $0.host) }?.name
     }
     /// Đọc ra bài từ địa chỉ và tên tab. Trả về nil khi không phải trang nhạc, video.
     static func page(_ url: String, _ raw: String) -> Page? {
         guard let s = site(url), let c = URLComponents(string: url) else { return nil }
-        var p = Page(site: s, title: clean(raw, s)); let parts = c.path.split(separator: "/").map(String.init)
+        guard var p = titledPage(raw, site: s) else { return nil }
+        let parts = c.path.split(separator: "/").map(String.init)
+        let route = parts.first?.lowercased() ?? ""
         switch s {
         case "YouTube", "YouTube Music":
-            let id = c.path == "/watch" ? c.queryItems?.first { $0.name == "v" }?.value : ["shorts", "live"].contains(parts.first) && parts.count > 1 ? parts[1] : nil
-            if let id, id.count == 11, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) { p.lookup = "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=\(id)" }
+            // YouTube Music keeps its player running on the home page.
+            if s == "YouTube Music", parts.isEmpty { return p }
+            let id = c.path == "/watch" ? c.queryItems?.first { $0.name == "v" }?.value : ["shorts", "live", "embed"].contains(route) && parts.count > 1 ? parts[1] : nil
+            guard let id, id.count == 11, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
+            p.lookup = "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=\(id)"
         case "SoundCloud":
-            if let r = p.title.range(of: " by ", options: .backwards) { p.artist = String(p.title[r.upperBound...]); p.title = String(p.title[..<r.lowerBound]) }
-            if parts.count == 2, !["you", "discover", "search", "charts"].contains(parts[0]) { var u = URLComponents(string: "https://soundcloud.com/oembed")!; u.queryItems = [.init(name: "format", value: "json"), .init(name: "url", value: "https://soundcloud.com/\(parts[0])/\(parts[1])")]; p.lookup = u.string }
-        case "Spotify": if let r = p.title.range(of: " • ") { p.artist = String(p.title[r.upperBound...]); p.title = String(p.title[..<r.lowerBound]) }
-        default: break }
-        if p.title.isEmpty || p.title == s { p.title = tr("Đang phát trên \(s)", "Playing on \(s)") }
+            guard c.queryItems?.contains(where: { $0.name.lowercased() == "secret_token" }) != true,
+                  parts.count < 3 || !parts[2].hasPrefix("s-") else { return nil }
+            if parts.count == 2, !["you", "discover", "search", "charts", "settings"].contains(route),
+               parts.allSatisfy({ slug in slug.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) } }),
+               !["likes", "tracks", "sets", "reposts", "followers", "following"].contains(parts[1]) {
+                var u = URLComponents(string: "https://soundcloud.com/oembed")!
+                u.queryItems = [.init(name: "format", value: "json"), .init(name: "url", value: "https://soundcloud.com/\(parts[0])/\(parts[1])")]
+                p.lookup = u.string
+            } else if p.artist.isEmpty { return nil }
+        default:
+            if p.artist.isEmpty && !playingTitle(withoutCount(raw)) && ["", "search", "login", "signup", "account", "settings", "browse", "discover"].contains(route) { return nil }
+        }
         return p
     }
-    static func clean(_ raw: String, _ site: String) -> String {
+    private static func titledPage(_ raw: String, site: String) -> Page? {
+        var p = Page(site: site, title: clean(raw, site))
+        guard !p.title.isEmpty, p.title.caseInsensitiveCompare(site) != .orderedSame else { return nil }
+        if site == "YouTube Music", ["youtube", "home", "trang chủ", "library", "thư viện", "explore", "khám phá"].contains(p.title.lowercased()) { return nil }
+        if site == "SoundCloud", let r = p.title.range(of: " by ", options: .backwards) {
+            p.artist = String(p.title[r.upperBound...]); p.title = String(p.title[..<r.lowerBound])
+        }
+        if site == "Spotify", let r = p.title.range(of: " • ") {
+            p.artist = String(p.title[r.upperBound...]); p.title = String(p.title[..<r.lowerBound])
+        }
+        return p
+    }
+    private static func playingTitle(_ title: String) -> Bool {
+        guard let first = title.unicodeScalars.first else { return false }
+        return "▶►⏵♫♪".unicodeScalars.contains(first)
+    }
+    private static func withoutCount(_ raw: String) -> String {
         var t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.hasPrefix("("), let e = t.firstIndex(of: ")"), Int(t[t.index(after: t.startIndex)..<e].replacingOccurrences(of: "+", with: "")) != nil { t = String(t[t.index(after: e)...]).trimmingCharacters(in: .whitespaces) }
-        while let f = t.first, "▶►⏵♫♪".contains(f) || f == "\u{FE0E}" || f == "\u{FE0F}" { t = String(t.dropFirst()).trimmingCharacters(in: .whitespaces) }
+        return t
+    }
+    static func clean(_ raw: String, _ site: String) -> String {
+        var t = withoutCount(raw)
+        while playingTitle(t) { t = String(t.dropFirst()).trimmingCharacters(in: .whitespaces) }
         if site == "SoundCloud" {
             if let r = t.range(of: " | Listen online") { t = String(t[..<r.lowerBound]) }
             if t.hasPrefix("Stream ") { t = String(t.dropFirst(7)) }
@@ -92,34 +130,53 @@ enum Player {
         if window.localizedCaseInsensitiveContains("private") || window.localizedCaseInsensitiveContains("riêng tư") { return nil }
         let t = window.components(separatedBy: " — ").first ?? window
         guard let s = sites.first(where: { t.hasSuffix(" - " + $0.name) || t.hasSuffix(" | " + $0.name) || $0.name == "SoundCloud" && t.contains("SoundCloud") }) else { return nil }
-        return page("https://\(s.host)/", t)
+        return titledPage(t, site: s.name)
+    }
+
+    private static func windowFilter(safari: Bool) -> String {
+        // Safari's dictionary has no private-mode flag. Skip explicitly labeled private windows.
+        safari ? "(name of w does not contain \"Private Browsing\" and name of w does not contain \"riêng tư\")"
+               : "((mode of w) as text) is \"normal\""
     }
 
     static func tabScript(_ id: String, safari: Bool) -> String {
-        let name = safari ? "name" : "title", active = safari ? "current tab" : "active tab"
-        // Trong Chrome và Safari, "tab" là tab trình duyệt chứ không phải ký tự ngăn cột, nên phải đặt ký tự ở ngoài.
+        guard id == "com.apple.Safari" || chromium.contains(id) else { return "return \"\"" }
+        let name = safari ? "name" : "title"
+        let active = safari ? "index of current tab of w" : "active tab index of w"
+        // Only request titles for recognized hosts. Use a tab's index, since titles can repeat.
         return """
+        on mediaLink(u)
+          if u does not start with "https://" and u does not start with "http://" then return false
+          set oldDelimiters to AppleScript's text item delimiters
+          set AppleScript's text item delimiters to "/"
+          set hostPart to text item 3 of u
+          set AppleScript's text item delimiters to oldDelimiters
+          repeat with h in {\(sites.map { "\"\($0.host)\"" }.joined(separator: ", "))}
+            if hostPart is (contents of h) or hostPart ends with ("." & h) then return true
+          end repeat
+          return false
+        end mediaLink
+        if not (application id "\(id)" is running) then return ""
         set sep to character id 9
         tell application id "\(id)"
           set out to ""
           repeat with w in windows
             try
-              set m to ""
-              \(safari ? "" : "try\nset m to (mode of w) as text\nend try\ntry\nif incognito of w then set m to \"incognito\"\nend try")
-              if m is not "incognito" then
-                set a to \(name) of \(active) of w
+              if \(windowFilter(safari: safari)) then
+                set a to \(active)
                 set us to URL of tabs of w
-                set ts to \(name) of tabs of w
                 repeat with i from 1 to count us
-                  set u to item i of us
-                  if u is not missing value then
-                    repeat with h in {\(sites.map { "\"\($0.host)\"" }.joined(separator: ", "))}
-                      if u contains h then
-                        set out to out & ((item i of ts) is a) & sep & u & sep & (item i of ts) & linefeed
-                        exit repeat
+                  try
+                    set u to item i of us
+                    if u is not missing value and my mediaLink(u) then
+                      set t to \(name) of tab i of w
+                      if t is not missing value and t does not contain sep and t does not contain return and t does not contain linefeed then
+                        if u does not contain sep and u does not contain return and u does not contain linefeed and URL of tab i of w is u then
+                          set out to out & ((i as integer) is a) & sep & u & sep & t & linefeed
+                        end if
                       end if
-                    end repeat
-                  end if
+                    end if
+                  end try
                 end repeat
               end if
             end try
@@ -128,18 +185,60 @@ enum Player {
         end tell
         """
     }
-    /// Chọn tab đang phát. Trình duyệt không nói tab nào có tiếng, nên ưu tiên tab đã chọn lần trước, rồi trang có bài cụ thể, rồi tab đang mở.
-    static func pick(_ out: String, last: String) -> (url: String, page: Page)? {
-        let rows = out.split(separator: "\n").compactMap { l -> (Bool, String, Page)? in
-            let c = l.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
-            guard c.count == 3, let p = page(c[1], c[2]) else { return nil }
-            return (c[0] == "true", c[1], p)
-        }
-        func score(_ r: (Bool, String, Page)) -> Int { (r.1 == last ? 8 : 0) + (r.2.lookup != nil ? 4 : r.2.artist.isEmpty ? 0 : 4) + (r.0 ? 2 : 0) }
-        var best: (Bool, String, Page)?
-        for r in rows where best == nil || score(r) > score(best!) { best = r }
-        return best.map { ($0.1, $0.2) }
+
+    /// Select only an existing exact match. Never send an open or navigate command.
+    static func focusTabScript(_ id: String, exactURL: String) -> String? {
+        let safari = id == "com.apple.Safari"
+        guard safari || chromium.contains(id), site(exactURL) != nil,
+              exactURL.utf8.allSatisfy({ (33...126).contains($0) && $0 != 34 && $0 != 92 }) else { return nil }
+        let select = safari ? "set current tab of w to tab i of w" : "set active tab index of w to i"
+        return """
+        if not (application id "\(id)" is running) then return false
+        set wantedURL to "\(exactURL)"
+        tell application id "\(id)"
+          repeat with w in windows
+            try
+              if \(windowFilter(safari: safari)) then
+                set us to URL of tabs of w
+                repeat with i from 1 to count us
+                  considering case
+                    if item i of us is wantedURL and URL of tab i of w is wantedURL then
+                      \(select)
+                      set index of w to 1
+                      return true
+                    end if
+                  end considering
+                end repeat
+              end if
+            end try
+          end repeat
+        end tell
+        return false
+        """
     }
+
+    /// The browser exposes which tab is selected but not its audio stream.
+    /// Prefer a play marker, then the selected media tab. History breaks ties.
+    private static func ranked(_ out: String, last: String) -> [(url: String, page: Page)] {
+        var rows: [(score: Int, url: String, page: Page)] = []
+        for line in out.split(whereSeparator: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }) {
+            let c = line.split(separator: "\t", maxSplits: 3, omittingEmptySubsequences: false)
+            guard c.count == 3, c[0] == "true" || c[0] == "false" else { continue }
+            let url = String(c[1]), title = String(c[2])
+            guard !title.contains(where: \.isNewline), let p = page(url, title) else { continue }
+            var score = playingTitle(withoutCount(title)) ? 8 : 0
+            if c[0] == "true" { score += 4 }
+            if url == last { score += 2 }
+            if p.lookup != nil || !p.artist.isEmpty { score += 1 }
+            rows.append((score, url, p))
+        }
+        var seen = Set<String>()
+        return rows.sorted { $0.score > $1.score }.compactMap {
+            seen.insert($0.url).inserted ? ($0.url, $0.page) : nil
+        }
+    }
+    static func candidates(_ out: String) -> [(url: String, page: Page)] { ranked(out, last: "") }
+    static func pick(_ out: String, last: String) -> (url: String, page: Page)? { ranked(out, last: last).first }
 
     // MARK: Phím phát nhạc của bàn phím
 
