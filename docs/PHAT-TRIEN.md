@@ -23,7 +23,11 @@ Dockie dùng quyền Trợ năng để đọc tên ứng dụng, vị trí các 
 
 Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào còn mở, kể cả khi tắt **Trình chuyển ứng dụng**. Khi tắt dock, Dockie trả lại Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh. Chạy `Tests/QuickAccess.sh` để kiểm tra hoặc `Tests/QuickAccess.sh --render` để lưu ảnh toàn bộ bảng ⌘Tab của từng giao diện vào `build/app-switcher/`.
 
-Chọn **Mô hình** và **Ngôn ngữ** ngay trong bảng ghi âm. Bảng này và Cài đặt dùng chung `SpeechPickers`. Khi bật **Tự chép lời**, `LiveAudio` đồng bộ tiếng micro và tiếng máy theo mốc thời gian rồi chuyển thành âm thanh mono 16 kHz. `LiveTranscript` cập nhật bản nháp ngay khi đang ghi, kể cả khi đóng bảng. Khi dừng, Dockie xử lý toàn bộ bản ghi để lưu văn bản. Người dùng vẫn có thể sao chép bản nháp trong lúc chờ. Bấm biểu tượng bong bóng thoại cạnh bản ghi để xem hoặc ẩn bản chép lời. Nút **Sao chép** lấy toàn bộ văn bản. Chạy `Tests/run.sh Tests/VoicePanelTests.swift --render` để xem bản tiếng Việt và tiếng Anh trong `build/voice-panel/`.
+Chọn **Mô hình** và **Ngôn ngữ** ngay trong bảng ghi âm. Bảng này và Cài đặt dùng chung `SpeechPickers`. Khi bật **Tự chép lời**, `LiveAudio` đồng bộ tiếng micro và tiếng máy theo mốc thời gian rồi chuyển thành âm thanh mono 16 kHz. `LiveTranscript` cập nhật bản nháp ngay khi đang ghi, kể cả khi đóng bảng. Khi bật **Lưu âm thanh**, Dockie xử lý toàn bộ bản ghi sau khi dừng để lưu văn bản. Người dùng vẫn có thể sao chép bản nháp trong lúc chờ. Bấm biểu tượng bong bóng thoại cạnh bản ghi để xem hoặc ẩn bản chép lời. Nút **Sao chép** lấy toàn bộ văn bản. Chạy `Tests/run.sh Tests/VoicePanelTests.swift --render` để xem bản tiếng Việt và tiếng Anh trong `build/voice-panel/`.
+
+`LanguageDetection` dùng TinyLID và Silero VAD để xác định ngôn ngữ một lần cho mỗi bản ghi. `SpeechInput` chuyển phần âm thanh đầu tiên cho mô hình đã chọn rồi tiếp tục đọc dữ liệu trực tiếp. Khi lưu, Dockie ghi mã ngôn ngữ vào thuộc tính mở rộng của tệp văn bản. Chế độ tự nhận diện dùng tệp riêng để giữ nguyên kết quả chép lời khi chọn ngôn ngữ thủ công.
+
+Khi chỉ cần văn bản, `SoundRecorder` nhận `nil` thay cho URL và không tạo `AVAssetWriter`. Nút **Bỏ âm thanh** huỷ tệp đang ghi nhưng vẫn cho bộ nhận dạng xử lý phần cuối. Văn bản tạm nằm trong bộ nhớ cho tới khi xoá, bắt đầu lần mới hoặc thoát.
 
 Xem lệnh chạy kiểm tra trong [hướng dẫn](GETTING-STARTED.md#verification).
 

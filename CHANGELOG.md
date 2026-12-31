@@ -6,6 +6,8 @@
 - Bật riêng dock và **Trình chuyển ứng dụng** trong mục Giao diện. Toàn bộ bảng ⌘Tab dùng chung giao diện động với dock, hiển thị một hàng biểu tượng kèm số thông báo và tên ứng dụng đang chọn bên dưới. Dockie tôn trọng tuỳ chọn phóng to và Giảm chuyển động.
 - Giao diện ⌘Tab cần quyền Trợ năng. macOS vẫn xử lý phím tắt, thao tác bấm chuột và thứ tự ứng dụng. Dockie xuất hiện trong bảng này khi bạn mở Cài đặt hoặc màn hình chào.
 - Chuyển ghi âm thành văn bản ngay trên Mac với Telegram TinyASR đi kèm hoặc Apple Speech. Chọn ngôn ngữ nói, xem và sao chép lời ngay khi đang ghi. Dockie lưu bản chép lời hoàn chỉnh sau khi dừng.
+- Thêm tuỳ chọn **Tự nhận diện** ngôn ngữ nói bằng TinyLID ngay trên máy.
+- Tắt **Lưu âm thanh** để chỉ lấy văn bản hoặc bấm **Bỏ âm thanh** trong lúc ghi bằng Dockie để dừng và xoá tệp đang ghi.
 
 ## 1.1 (31/12/2026)
 
