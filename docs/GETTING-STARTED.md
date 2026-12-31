@@ -76,7 +76,7 @@ Add **AI Usage** in **Settings → Widgets** to check usage and reset times thro
 
 ## Updates
 
-Go to **Settings → General → Updates** to choose whether Dockie asks first, installs automatically, or skips checks. You can always use **Check Now**. Dockie checks public, stable [GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases). No stable Dockie release has been published yet. You can build from source using the steps above.
+Go to **Settings → General → Updates** to choose whether Dockie asks first, installs automatically, or skips checks. You can always use **Check Now**. Dockie checks public, stable [GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases). [Dockie 1.3.1](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.1) is signed with an Apple Development certificate and has not been notarized.
 
 Before installing a newer version, Dockie checks the signing identity, bundle identifier and version. If the running copy cannot install updates, Dockie offers a link to the release for manual installation. Installation restarts Dockie. Finish any recording or transcription, then copy and clear any text-only result first.
 

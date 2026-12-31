@@ -6,9 +6,15 @@ Give the Dock and the macOS **⌘Tab** app switcher different animated themes. R
 
 **[English guide](docs/GETTING-STARTED.md)** · **[Tiếng Việt](#tiếng-việt)** · [Changelog](CHANGELOG.md) · [Project plan](docs/PLAN.md)
 
+## Get Dockie 1.3.1
+
+[Download Dockie for Apple silicon](https://github.com/DoanNguyenTrong/dockie/releases/download/v1.3.1/Dockie-1.3.1.zip) · [Release notes](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.1)
+
+Requires macOS 26 or later. This build uses an Apple Development certificate and has not been notarized. If you already have Dockie, choose **Settings → General → Updates → Check Now**. In-app installation requires a matching signing identity.
+
 ## Try the development build
 
-Dockie 1.3 is available as source on [`dev`](https://github.com/DoanNguyenTrong/dockie/tree/dev). Use an Apple silicon Mac running macOS 26 or later, Xcode 26 or its Command Line Tools, Git and [Rust with Cargo](https://rustup.rs/).
+The latest development source is on [`dev`](https://github.com/DoanNguyenTrong/dockie/tree/dev). Use an Apple silicon Mac running macOS 26 or later, Xcode 26 or its Command Line Tools, Git and [Rust with Cargo](https://rustup.rs/).
 
 ```bash
 git clone --branch dev --single-branch https://github.com/DoanNguyenTrong/dockie.git Dockie
@@ -87,7 +93,9 @@ Khi bạn mở ứng dụng toàn màn hình, Dockie tự ẩn. Giữ con trỏ 
 
 ## Cài đặt
 
-Xem [cách dựng](#tự-dựng). Nếu đã dùng Dock Studio, hãy thoát bản cũ trước khi mở Dockie. Lần chạy đầu, Dockie sao chép cấu hình cũ nếu có. Các bản ghi và ảnh cũ vẫn nằm ở thư mục ban đầu.
+[Tải Dockie 1.3.1](https://github.com/DoanNguyenTrong/dockie/releases/download/v1.3.1/Dockie-1.3.1.zip) cho máy Mac dùng chip Apple và macOS 26 trở lên. Bản này được ký bằng chứng chỉ Apple Development và chưa được Apple công chứng. Nếu đang dùng Dockie, chọn **Cài đặt → Chung → Cập nhật → Kiểm tra ngay**. Để cài đặt trực tiếp trong ứng dụng, hai bản cần có cùng danh tính ký.
+
+Bạn cũng có thể [tự dựng Dockie](#tự-dựng). Nếu đã dùng Dock Studio, hãy thoát bản cũ trước khi mở Dockie. Lần chạy đầu, Dockie sao chép cấu hình cũ nếu có. Các bản ghi và ảnh cũ vẫn nằm ở thư mục ban đầu.
 
 ## Quyền app xin
 
@@ -134,7 +142,7 @@ killall Dock
 
 ## Tự dựng
 
-Dockie 1.3 hiện có trên nhánh [dev](https://github.com/DoanNguyenTrong/dockie/tree/dev). Để tự dựng, bạn cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).
+Mã nguồn mới nhất của Dockie nằm trên nhánh [dev](https://github.com/DoanNguyenTrong/dockie/tree/dev). Để tự dựng, bạn cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).
 
 Lấy mã nguồn từ **nhánh dev** bằng [các lệnh ở trên](#try-the-development-build). Từ thư mục gốc của dự án, chạy `./build.sh` để tạo `build/Dockie.app`, rồi chạy `open build/Dockie.app` để mở ứng dụng. Dùng `./build.sh install` để dựng và cài vào `/Applications`. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
 

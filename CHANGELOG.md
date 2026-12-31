@@ -1,6 +1,6 @@
 # Nhật ký cập nhật
 
-## Dockie 1.3 trên nhánh dev (chưa phát hành)
+## [Dockie 1.3.1](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.1) (31/12/2026)
 
 - Biểu tượng mới của Dockie có chữ D màu trắng trên nền xanh, nằm giữa hai ô ứng dụng màu cam và xanh ngọc.
 - Đổi tên ứng dụng thành Dockie, giữ cấu hình cũ và hỗ trợ chọn tiếng Việt hoặc tiếng Anh ngay trong Cài đặt.

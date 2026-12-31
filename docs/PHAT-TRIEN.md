@@ -123,7 +123,7 @@ Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên 
 
 ## Tự cập nhật
 
-`Sources/Update.swift` kiểm tra các bản phát hành công khai, ổn định của [DoanNguyenTrong/dockie](https://github.com/DoanNguyenTrong/dockie/releases). Kho này chưa có bản phát hành ổn định. Chọn hỏi trước khi cài, tự động cập nhật hoặc tắt kiểm tra trong **Cài đặt → Chung → Cập nhật**. Chạy `Tests/run.sh Tests/UpdaterTests.swift` để thử với dữ liệu giả.
+`Sources/Update.swift` kiểm tra các bản phát hành công khai, ổn định của [DoanNguyenTrong/dockie](https://github.com/DoanNguyenTrong/dockie/releases). Chọn hỏi trước khi cài, tự động cập nhật hoặc tắt kiểm tra trong **Cài đặt → Chung → Cập nhật**. Chạy `Tests/run.sh Tests/UpdaterTests.swift` để thử với dữ liệu giả.
 
 Trước khi cài, Dockie đối chiếu chữ ký với bản đang chạy, kiểm tra mã định danh `app.dockie.mac` và yêu cầu `CFBundleShortVersionString` trùng với phiên bản công bố và mới hơn bản hiện tại. Bản ký tạm (ad hoc) chỉ báo khi có bản mới để người dùng tự cài. Dockie đợi ghi âm, quay màn hình và chép lời hoàn tất. Nếu có kết quả chỉ lưu trong bộ nhớ, hãy sao chép rồi xoá kết quả trước khi cài.
 
