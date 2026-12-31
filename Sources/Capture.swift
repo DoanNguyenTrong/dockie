@@ -61,28 +61,28 @@ enum Media {
             await Memos.shared.check()
             guard Memos.shared.ready else { starting = false; own(); return }
             if !cfg.micID.isEmpty { oldInput = AudioIO.shared.useInput(cfg.micID) }
-            guard await Memos.shared.start() else { restoreInput(); fail("Voice Memos chưa ghi được. Nếu macOS hỏi quyền cho phím tắt, chọn Always Allow rồi thử lại."); return }
+            guard await Memos.shared.start() else { restoreInput(); fail(tr("Voice Memos chưa ghi được. Nếu macOS hỏi quyền cho phím tắt, chọn Always Allow rồi thử lại.", "Voice Memos couldn’t start recording. If macOS asks for shortcut access, choose Always Allow and try again.")); return }
             memos = true; starting = false; since = Date(); AppDelegate.shared.recordingChanged()
         }
     }
     private func restoreInput() { if let o = oldInput { _ = AudioIO.shared.useInput(o); oldInput = nil } }
     /// Dockie tự ghi vào thư mục Nhạc.
     private func own() {
-        guard cfg.voiceMic || cfg.voiceSystem else { fail("Chọn đầu vào hoặc đầu ra để ghi."); return }
-        if cfg.voiceSystem, !ScreenAccess.shared.ask() { fail("Để ghi tiếng của máy, Dockie cần quyền Ghi màn hình."); return }
+        guard cfg.voiceMic || cfg.voiceSystem else { fail(tr("Chọn đầu vào hoặc đầu ra để ghi.", "Choose an input or output to record.")); return }
+        if cfg.voiceSystem, !ScreenAccess.shared.ask() { fail(tr("Để ghi tiếng của máy, Dockie cần quyền Ghi màn hình.", "Dockie needs Screen Recording permission to capture system audio.")); return }
         starting = true
         guard cfg.voiceMic else { begin(); return }
         // macOS hoãn hộp thoại xin quyền nếu ứng dụng không ở phía trước.
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }
-        AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async { ok ? self.begin() : self.fail("Dockie chưa được dùng micro.") } }
+        AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async { ok ? self.begin() : self.fail(tr("Dockie chưa được dùng micro.", "Dockie doesn’t have microphone access.")) } }
     }
     private func begin() {
         Task { @MainActor in
             var made: URL?
             do {
                 let mic = cfg.voiceMic ? AudioIO.shared.mic(cfg.micID) : nil
-                if cfg.voiceMic, mic == nil { fail("Không tìm thấy micro nào."); return }
-                let u = try Media.new("Ghi âm", "m4a", Media.voices); made = u
+                if cfg.voiceMic, mic == nil { fail(tr("Không tìm thấy micro nào.", "No microphone found.")); return }
+                let u = try Media.new(tr("Ghi âm", "Recording"), "m4a", Media.voices); made = u
                 let r = try SoundRecorder(u, mic: mic, system: cfg.voiceSystem)
                 r.onBreak = { [weak self] m in guard let self, self.rec === r else { return }; self.stop(); self.fail(m) }
                 do { try await r.start() } catch { _ = await r.stop(); throw error }
@@ -94,7 +94,7 @@ enum Media {
                 }
                 RunLoop.main.add(t, forMode: .common); timer = t
                 AppDelegate.shared.recordingChanged()
-            } catch { if let made { try? FileManager.default.removeItem(at: made) }; fail("Không ghi được: \(error.localizedDescription)") }
+            } catch { if let made { try? FileManager.default.removeItem(at: made) }; fail(tr("Không ghi được: \(error.localizedDescription)", "Couldn’t record audio. \(error.localizedDescription)")) }
         }
     }
     func stop(_ done: (() -> Void)? = nil) {
@@ -103,7 +103,7 @@ enum Media {
             starting = true
             Task { @MainActor in
                 let ok = await Memos.shared.stop(); memos = false; since = nil; starting = false; restoreInput(); AppDelegate.shared.recordingChanged()
-                Memos.shared.note = ok ? "Đã lưu vào Voice Memos." : "Không dừng được từ đây. Mở Voice Memos để kiểm tra bản ghi."
+                Memos.shared.note = ok ? tr("Đã lưu vào Voice Memos.", "Saved to Voice Memos.") : tr("Không dừng được từ đây. Mở Voice Memos để kiểm tra bản ghi.", "Couldn’t stop recording. Open Voice Memos to check the recording.")
                 if !ok, done == nil { AppDelegate.shared.show(.voice) }
                 done?()
             }
@@ -114,8 +114,8 @@ enum Media {
         AppDelegate.shared.recordingChanged()
         Task { @MainActor in
             let ok = await r.stop(); starting = false; reload()
-            if !ok { fail("Bản ghi trống, thiết bị không gửi tiếng nào.") }
-            else if cfg.voiceMemos, !cfg.voiceSystem { Memos.shared.note = "Bản ghi đang ở thư mục Nhạc. Thêm phím tắt để lần sau ghi thẳng vào Voice Memos." }
+            if !ok { fail(tr("Bản ghi trống, thiết bị không gửi tiếng nào.", "The recording is empty. The device sent no audio.")) }
+            else if cfg.voiceMemos, !cfg.voiceSystem { Memos.shared.note = tr("Bản ghi đang ở thư mục Nhạc. Thêm phím tắt để lần sau ghi thẳng vào Voice Memos.", "Saved in Music. Add the shortcut to record directly in Voice Memos next time.") }
             done?()
         }
     }
@@ -161,8 +161,8 @@ enum Media {
 struct AccessNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Dockie cần quyền ghi màn hình (Screen & System Audio Recording). Bật công tắc cạnh tên Dockie, app sẽ tự mở lại để dùng được ngay.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-            Button("Mở phần Ghi màn hình") { ScreenAccess.shared.open() }
+            Text(tr("Dockie cần quyền ghi màn hình (Screen & System Audio Recording). Bật công tắc cạnh tên Dockie, app sẽ tự mở lại để dùng được ngay.", "Turn on Dockie in Screen & System Audio Recording. Dockie will reopen automatically.")).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Button(tr("Mở phần Ghi màn hình", "Open Screen Recording Settings")) { ScreenAccess.shared.open() }
         }.onAppear { ScreenAccess.shared.wait() }
     }
 }
@@ -196,7 +196,7 @@ enum ShotMode { case region, window, full }
         guard allowed() else { return }
         starting = true
         Countdown.run(cfg.shotDelay) {
-            guard let u = try? Media.new("Ảnh", "png", Media.shots) else { self.starting = false; self.error = "Không tạo được tệp trong thư mục Ảnh."; self.present(); return }
+            guard let u = try? Media.new(tr("Ảnh", "Screenshot"), "png", Media.shots) else { self.starting = false; self.error = tr("Không tạo được tệp trong thư mục Ảnh.", "Couldn’t save the file in Pictures."); self.present(); return }
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             switch mode {
             case .region: p.arguments = ["-i", u.path]
@@ -212,7 +212,7 @@ enum ShotMode { case region, window, full }
                 if self.cfg.shotCopy, let img = NSImage(contentsOf: u) { let b = NSPasteboard.general; b.clearContents(); b.writeObjects([img]) }
                 self.present()
             } }
-            do { try p.run() } catch { self.starting = false; self.error = "Không chụp được."; self.present() }
+            do { try p.run() } catch { self.starting = false; self.error = tr("Không chụp được.", "Couldn’t take a screenshot."); self.present() }
         }
     }
 
@@ -251,14 +251,14 @@ enum ShotMode { case region, window, full }
     func contentSharingPickerStartDidFailWithError(_ e: Error) { DispatchQueue.main.async { self.fail(e) } }
 
     @MainActor private func begin(_ f: SCContentFilter, _ size: CGSize, _ scale: Double, _ r: CGRect?) async throws {
-        if cfg.recMic { if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }; guard await AVCaptureDevice.requestAccess(for: .audio) else { throw NSError(domain: "ben", code: 1, userInfo: [NSLocalizedDescriptionKey: "Dockie chưa được dùng micro. Chọn Không ghi ở Đầu vào hoặc cấp quyền trong Cài đặt hệ thống."]) } }
+        if cfg.recMic { if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }; guard await AVCaptureDevice.requestAccess(for: .audio) else { throw NSError(domain: "ben", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("Dockie chưa được dùng micro. Chọn Không ghi ở Đầu vào hoặc cấp quyền trong Cài đặt hệ thống.", "Dockie doesn’t have microphone access. Turn off microphone recording or grant access in System Settings.")]) } }
         let c = SCStreamConfiguration()
         c.width = max(2, Int(size.width * scale) / 2 * 2); c.height = max(2, Int(size.height * scale) / 2 * 2)
         if let r { c.sourceRect = r }
         c.minimumFrameInterval = CMTime(value: 1, timescale: 60); c.showsCursor = cfg.recCursor
         c.capturesAudio = cfg.recSystemAudio; c.captureMicrophone = cfg.recMic
         if cfg.recMic { c.microphoneCaptureDeviceID = AudioIO.shared.mic(cfg.micID)?.uniqueID }
-        let u = try Media.new("Quay", "mp4", Media.shots), o = SCRecordingOutputConfiguration()
+        let u = try Media.new(tr("Quay", "Screen Recording"), "mp4", Media.shots), o = SCRecordingOutputConfiguration()
         o.outputURL = u; o.outputFileType = .mp4
         o.videoCodecType = c.width > 4096 || c.height > 2304 ? .hevc : .h264
         let s = SCStream(filter: f, configuration: c, delegate: self), out = SCRecordingOutput(configuration: o, delegate: self)
@@ -286,7 +286,7 @@ enum ShotMode { case region, window, full }
     }
     private func flush() { let w = waiters; waiters = []; DispatchQueue.main.async { w.forEach { $0() } } }
     private func fail(_ e: Error) {
-        failed = true; error = (e as NSError).domain == "ben" ? e.localizedDescription : "Không quay được: \(e.localizedDescription)"
+        failed = true; error = (e as NSError).domain == "ben" ? e.localizedDescription : tr("Không quay được: \(e.localizedDescription)", "Couldn’t record the screen. \(e.localizedDescription)")
         stream = nil; output = nil; since = nil; starting = false; AppDelegate.shared.recordingChanged(); present(); flush()
     }
     func recordingOutputDidFinishRecording(_ o: SCRecordingOutput) { DispatchQueue.main.async { self.finish() } }
@@ -357,7 +357,7 @@ final class RegionPicker: NSView {
         if r.width > 1 {
             NSColor.clear.setFill(); r.fill(using: .copy); NSColor.white.setStroke(); let p = NSBezierPath(rect: r); p.lineWidth = 1.5; p.stroke()
             label("\(Int(r.width)) x \(Int(r.height))", CGPoint(x: r.midX, y: r.maxY + 24 < bounds.maxY - 20 ? r.maxY + 22 : r.maxY - 22), 13)
-        } else { label("Kéo để chọn vùng quay. Esc để huỷ.", CGPoint(x: bounds.midX, y: bounds.midY), 15) }
+        } else { label(tr("Kéo để chọn vùng quay. Esc để huỷ.", "Drag to select a recording area. Press Esc to cancel."), CGPoint(x: bounds.midX, y: bounds.midY), 15) }
     }
 }
 
@@ -371,30 +371,30 @@ struct VoicePanel: View {
             HStack(alignment: .center, spacing: 14) {
                 Button { v.toggle() } label: {
                     ZStack { Circle().stroke(.primary.opacity(0.35), lineWidth: 2.5); RoundedRectangle(cornerRadius: v.on ? 5 : 20, style: .continuous).fill(Theme.rec).frame(width: v.on ? 20 : 40, height: v.on ? 20 : 40) }.frame(width: 52, height: 52).contentShape(Circle())
-                }.buttonStyle(.plain).accessibilityLabel(v.on ? "Dừng ghi âm" : "Bắt đầu ghi âm").animation(.snappy(duration: 0.22), value: v.on)
+                }.buttonStyle(.plain).accessibilityLabel(v.on ? tr("Dừng ghi âm", "Stop Recording") : tr("Bắt đầu ghi âm", "Start Recording")).animation(.snappy(duration: 0.22), value: v.on)
                 VStack(alignment: .leading, spacing: 1) {
                     TimelineView(.periodic(from: .now, by: 0.5)) { t in Text(VN.clock(v.since.map { t.date.timeIntervalSince($0) } ?? 0)).font(.system(size: 28, weight: .semibold)).monospacedDigit() }
-                    Text(v.starting ? (v.on ? "Đang lưu…" : "Đang chuẩn bị…") : v.memos ? "Voice Memos đang ghi" : v.on ? "Đang ghi" : "Bấm nút đỏ để ghi").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(v.starting ? (v.on ? tr("Đang lưu…", "Saving…") : tr("Đang chuẩn bị…", "Preparing…")) : v.memos ? tr("Voice Memos đang ghi", "Recording in Voice Memos") : v.on ? tr("Đang ghi", "Recording") : tr("Bấm nút đỏ để ghi", "Click the red button to record")).font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
             }
-            if v.memos { Button("Mở Voice Memos") { Memos.shared.openApp() } }
+            if v.memos { Button(tr("Mở Voice Memos", "Open Voice Memos")) { Memos.shared.openApp() } }
             else if v.on {
                 Bars(levels: v.levels, color: Theme.rec).frame(height: 44)
-                if v.quiet { Text("Chưa nghe thấy tiếng nào. Kiểm tra lại thiết bị đã chọn.").font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                if v.quiet { Text(tr("Chưa nghe thấy tiếng nào. Kiểm tra lại thiết bị đã chọn.", "No audio detected. Check the selected device.")).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
             } else { SourcePickers(mic: $st.config.voiceMic, system: $st.config.voiceSystem).disabled(v.starting); MemosRow() }
             if ScreenAccess.shared.missing && st.config.voiceSystem { AccessNote() }
             else if !v.error.isEmpty || v.denied && st.config.voiceMic {
-                Text(v.denied && st.config.voiceMic ? "Dockie chưa được dùng micro." : v.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                if v.denied && st.config.voiceMic { Button("Mở phần Micro") { openPrivacy("Microphone") } }
+                Text(v.denied && st.config.voiceMic ? tr("Dockie chưa được dùng micro.", "Dockie doesn’t have microphone access.") : v.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                if v.denied && st.config.voiceMic { Button(tr("Mở phần Micro", "Open Microphone Settings")) { openPrivacy("Microphone") } }
             }
             Divider()
-            if v.files.isEmpty { Text(st.config.voiceMemos && Memos.shared.ready && !st.config.voiceSystem ? "Bản ghi sẽ nằm trong app Voice Memos." : "Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
+            if v.files.isEmpty { Text(st.config.voiceMemos && Memos.shared.ready && !st.config.voiceSystem ? tr("Bản ghi sẽ nằm trong app Voice Memos.", "Recordings will be saved in Voice Memos.") : tr("Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.", "Recordings will be saved in Music/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
             else {
                 VStack(spacing: 2) { ForEach(v.files, id: \.self) { u in
                     HStack(spacing: 4) {
                         Button { v.play(u) } label: { HStack(spacing: 9) { Image(systemName: v.playing == u ? "stop.fill" : "play.fill").font(.system(size: 12)).frame(width: 16); Text(u.deletingPathExtension().lastPathComponent).font(.system(size: 13)).lineLimit(1); Spacer(minLength: 0) } }.buttonStyle(Ghost(pad: 7)).disabled(v.on)
-                        Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }.buttonStyle(Ghost(pad: 6)).help("Hiện trong Finder").accessibilityLabel("Hiện trong Finder")
-                        Button { v.remove(u) } label: { Image(systemName: "trash") }.buttonStyle(Ghost(pad: 6)).help("Bỏ vào Thùng rác").accessibilityLabel("Bỏ vào Thùng rác")
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }.buttonStyle(Ghost(pad: 6)).help(tr("Hiện trong Finder", "Show in Finder")).accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
+                        Button { v.remove(u) } label: { Image(systemName: "trash") }.buttonStyle(Ghost(pad: 6)).help(tr("Bỏ vào Thùng rác", "Move to Trash")).accessibilityLabel(tr("Bỏ vào Thùng rác", "Move to Trash"))
                     }.font(.system(size: 13)).onDrag { NSItemProvider(object: u as NSURL) }
                 } }.padding(.horizontal, -6)
             }
@@ -420,30 +420,30 @@ struct CapturePanel: View {
                 HStack(spacing: 12) {
                     Circle().fill(Theme.rec).frame(width: 12, height: 12)
                     TimelineView(.periodic(from: .now, by: 0.5)) { t in Text(VN.clock(c.since.map { t.date.timeIntervalSince($0) } ?? 0)).font(.system(size: 26, weight: .semibold)).monospacedDigit() }
-                    Spacer(); Button("Dừng quay") { Popup.shared.close(); c.stop() }.controlSize(.large)
+                    Spacer(); Button(tr("Dừng quay", "Stop Recording")) { Popup.shared.close(); c.stop() }.controlSize(.large)
                 }
             } else {
-                row("Chụp ảnh", [("rectangle.dashed", "Vùng", { c.shot(.region) }), ("macwindow", "Cửa sổ", { c.shot(.window) }), ("display", "Cả màn hình", { c.shot(.full) })])
-                row("Quay video", [("rectangle.dashed.badge.record", "Vùng", { c.record(.region) }), ("macwindow.badge.plus", "Cửa sổ", { c.record(.window) }), ("record.circle", "Cả màn hình", { c.record(.full) })])
-                VStack(alignment: .leading, spacing: 9) { Text("Tiếng trong video").font(.system(size: 14, weight: .semibold)); SourcePickers(mic: $st.config.recMic, system: $st.config.recSystemAudio) }
+                row(tr("Chụp ảnh", "Screenshot"), [("rectangle.dashed", tr("Vùng", "Selection"), { c.shot(.region) }), ("macwindow", tr("Cửa sổ", "Window"), { c.shot(.window) }), ("display", tr("Cả màn hình", "Full Screen"), { c.shot(.full) })])
+                row(tr("Quay video", "Screen Recording"), [("rectangle.dashed.badge.record", tr("Vùng", "Selection"), { c.record(.region) }), ("macwindow.badge.plus", tr("Cửa sổ", "Window"), { c.record(.window) }), ("record.circle", tr("Cả màn hình", "Full Screen"), { c.record(.full) })])
+                VStack(alignment: .leading, spacing: 9) { Text(tr("Tiếng trong video", "Video Audio")).font(.system(size: 14, weight: .semibold)); SourcePickers(mic: $st.config.recMic, system: $st.config.recSystemAudio) }
                 VStack(spacing: 9) {
-                    opt("Chép ảnh vào bảng nhớ tạm", $st.config.shotCopy)
-                    opt("Hiện con trỏ trong video", $st.config.recCursor)
-                    HStack { Text("Hẹn giờ"); Spacer(); Picker("", selection: $st.config.shotDelay) { Text("Không").tag(0); Text("3 giây").tag(3); Text("5 giây").tag(5); Text("10 giây").tag(10) }.labelsHidden().fixedSize() }
+                    opt(tr("Chép ảnh vào bảng nhớ tạm", "Copy screenshots to the clipboard"), $st.config.shotCopy)
+                    opt(tr("Hiện con trỏ trong video", "Show the pointer in recordings"), $st.config.recCursor)
+                    HStack { Text(tr("Hẹn giờ", "Delay")); Spacer(); Picker("", selection: $st.config.shotDelay) { Text(tr("Không", "None")).tag(0); Text(tr("3 giây", "3 seconds")).tag(3); Text(tr("5 giây", "5 seconds")).tag(5); Text(tr("10 giây", "10 seconds")).tag(10) }.labelsHidden().fixedSize() }
                 }.font(.system(size: 13))
             }
             if !c.error.isEmpty { Text(c.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
             Divider()
-            if c.files.isEmpty { Text("Ảnh và video sẽ nằm trong thư mục Ảnh, mục Dockie.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
+            if c.files.isEmpty { Text(tr("Ảnh và video sẽ nằm trong thư mục Ảnh, mục Dockie.", "Screenshots and videos will be saved in Pictures/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
             else {
-                HStack { Text("Gần đây").font(.system(size: 13, weight: .semibold)); Spacer(); Button("Mở Finder") { NSWorkspace.shared.open(Media.shots); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
+                HStack { Text(tr("Gần đây", "Recent")).font(.system(size: 13, weight: .semibold)); Spacer(); Button(tr("Mở Finder", "Open Finder")) { NSWorkspace.shared.open(Media.shots); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 8), count: 4), spacing: 8) {
                     ForEach(c.files, id: \.self) { u in
                         Button { NSWorkspace.shared.open(u); Popup.shared.close() } label: {
                             FileThumb(url: u).frame(width: 78, height: 54).background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                                 .overlay(alignment: .bottomTrailing) { if u.pathExtension == "mp4" { Image(systemName: "play.circle.fill").font(.system(size: 15)).foregroundStyle(.white, .black.opacity(0.6)).padding(3) } }
                         }.buttonStyle(.plain).help(u.lastPathComponent).onDrag { NSItemProvider(object: u as NSURL) }
-                            .contextMenu { Button("Hiện trong Finder") { NSWorkspace.shared.activateFileViewerSelecting([u]) }; Button("Bỏ vào Thùng rác") { c.remove(u) } }
+                            .contextMenu { Button(tr("Hiện trong Finder", "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([u]) }; Button(tr("Bỏ vào Thùng rác", "Move to Trash")) { c.remove(u) } }
                     }
                 }
             }
