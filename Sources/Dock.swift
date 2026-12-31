@@ -24,7 +24,9 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var height = 66.0
     var k = 1.0
     var reveal = 1.0
+    var revealOffset: Double { (1 - reveal) * (height + 60) }
     var hovered: String?
+    var musicControl: MusicTileControl?
     var dropOn: String?
     var drag: (path: String, at: CGPoint, off: Bool)?
     var bounce: [String: Double] = [:]
@@ -217,6 +219,24 @@ final class DockController: NSObject {
 
     // MARK: Con trỏ
 
+    fileprivate func musicControl(in slot: Slot, at point: CGPoint) -> MusicTileControl? {
+        guard slot.item == .widget(.music), !Arranger.shared.editing, Arranger.shared.kind == nil,
+              state.drag == nil else { return nil }
+        let layout = MusicTileLayout(span: Store.shared.ws.span(.music), hasTrack: Music.shared.hasTrack,
+                                     hovered: state.hovered == slot.id)
+        let slip = state.slips[slot.id] ?? Slip()
+        let center = CGPoint(x: slot.x + slot.w / 2 + slip.x,
+                             y: Self.margin + state.height / 2 - state.revealOffset + slip.lift * state.k)
+        return layout.control(at: point, center: center, scale: state.k * cfg.iconSize / 46)
+    }
+
+    private func updateHover() {
+        let target = inside ? slot(at: mouse.x) : nil
+        if state.hovered != target?.id { state.hovered = target?.id }
+        let control = target.flatMap { musicControl(in: $0, at: mouse) }
+        if state.musicControl != control { state.musicControl = control }
+    }
+
     func pointer(_ s: NSPoint, dragging: Bool = false) {
         let p = CGPoint(x: s.x - panel.frame.minX, y: s.y - panel.frame.minY)
         let onScreen = NSMouseInRect(s, screen.frame.insetBy(dx: -1, dy: -1), false)
@@ -236,8 +256,7 @@ final class DockController: NSObject {
         else if edgeReveal && !(onScreen && p.x > state.x0 - 40 && p.x < state.x0 + state.total + 40 && p.y < top + 36) { edgeReveal = false }
         let pet = onScreen && shown && state.primary && !now ? Pets.shared.hit(p, state.k) : nil
         if pet?.id != state.petHover { state.petHover = pet?.id }
-        let h = now ? slot(at: p.x)?.id : nil
-        if h != state.hovered { state.hovered = h }
+        updateHover()
         if state.drag == nil { let ig = !now && pet == nil && holding == nil; if panel.ignoresMouseEvents != ig { panel.ignoresMouseEvents = ig } }
         if now && Store.shared.config.theme == .ben {
             let speed = (p.x - prevMouseX).clamped(-60, 60)
@@ -312,9 +331,9 @@ final class DockController: NSObject {
         var moved = false
         if abs(amp - aT) > 0.002 { amp += (aT - amp) * (1 - exp(-dt * 15)); moved = true } else if amp != aT { amp = aT; moved = true }
         if amp > 0 && inside && abs(mx - mouse.x) > 0.1 { mx += (mouse.x - mx) * (1 - exp(-dt * 34)); moved = true }
-        if glide(dt) { busy = true }
-        if moved { layout(); busy = true
-            if inside, let h = slot(at: mouse.x)?.id, h != state.hovered { state.hovered = h } }
+        let sliding = glide(dt), previousReveal = state.reveal
+        if sliding { busy = true }
+        if moved { layout(); busy = true }
 
         // Đang chơi, cho ăn hay vuốt ve thú thì dock chờ xong, thêm một nhịp rồi mới ẩn.
         if state.primary, Pets.shared.busy { petUntil = t + 1.4 }
@@ -322,6 +341,7 @@ final class DockController: NSObject {
         let rT = show ? 1.0 : 0.0
         if abs(state.reveal - rT) > 0.003 { state.reveal += (rT - state.reveal) * (1 - exp(-dt * 13)); busy = true } else if state.reveal != rT { state.reveal = rT; if rT == 0, state.primary { Pets.shared.rest() } }
 
+        if inside, moved || sliding || previousReveal != state.reveal { updateHover() }
         if !pops.isEmpty, state.reveal > 0.3, rT == 1, visible { pops.forEach(drop) }      // dock đã hiện thì nhảy tiếp trên dock
         if !ringing.isEmpty { ringing = ringing.filter { t - $0.value < Bell.length } }
         let hop = !ringing.isEmpty && state.reveal > 0.02 && visible
@@ -394,10 +414,16 @@ final class DockController: NSObject {
             Popup.shared.close()
             if Apps.shared.info(path) == nil { launched(path) } else { splash(s.id) }
             Apps.shared.open(path)
-        case .widget(let k) where k.press(Store.shared.ws.span(k), fromRight: (s.x + s.w - p.x) / (state.k * cfg.iconSize / 46)) != nil:
-            if k != .music { Popup.shared.close() }
-            k.press(Store.shared.ws.span(k), fromRight: (s.x + s.w - p.x) / (state.k * cfg.iconSize / 46))?()
-        case .widget(let k): splash(s.id); Popup.shared.toggle(.widget(k), self, s)
+        case .widget(let k):
+            if let control = musicControl(in: s, at: p) {
+                control.perform()
+            } else if let action = k.press(Store.shared.ws.span(k), fromRight: (s.x + s.w - p.x) / (state.k * cfg.iconSize / 46)) {
+                Popup.shared.close()
+                action()
+            } else {
+                splash(s.id)
+                Popup.shared.toggle(.widget(k), self, s)
+            }
         case .folder(let f): Popup.shared.toggle(.folder(f), self, s)
         case .workspace: Popup.shared.toggle(.workspaces, self, s)
         case .trash: NSWorkspace.shared.open(Trash.url)
@@ -452,7 +478,14 @@ final class DockController: NSObject {
             m.act(tr("Mở Thùng rác", "Open Trash"), "trash") { NSWorkspace.shared.open(Trash.url) }
             m.act(tr("Dọn Thùng rác…", "Empty Trash…"), "trash.slash") { Trash.shared.emptyAll() }
         case .widget(let k):
-            if k == .music { m.act(tr("Bài trước", "Previous Track"), "backward.end") { Music.shared.command("previous track") }; m.act(tr("Bài tiếp", "Next Track"), "forward.end") { Music.shared.command("next track") }; m.addItem(.separator()) }
+            if k == .music, Music.shared.hasTrack {
+                let player = Music.shared
+                for control in MusicTileControl.allCases {
+                    m.act(control.title(playing: player.playing, system: player.usesMediaKeys),
+                          control.symbol(playing: player.playing), control.perform)
+                }
+                m.addItem(.separator())
+            }
             if k == .capture {
                 if Capture.shared.on { m.act(tr("Dừng quay", "Stop Recording"), "stop.circle") { Capture.shared.stop() } }
                 else { m.act(tr("Chụp vùng", "Capture Selection"), "rectangle.dashed") { Capture.shared.shot(.region) }; m.act(tr("Chụp cả màn hình", "Capture Full Screen"), "display") { Capture.shared.shot(.full) }; m.act(tr("Quay vùng", "Record Selection"), "rectangle.dashed.badge.record") { Capture.shared.record(.region) }; m.act(tr("Quay cả màn hình", "Record Full Screen"), "record.circle") { Capture.shared.record(.full) } }
@@ -580,7 +613,7 @@ extension NSMenu {
 /// Nhận mọi thao tác chuột rồi chuyển cho bộ điều khiển; SwiftUI bên trong chỉ để vẽ.
 final class DockContainer: NSView {
     weak var c: DockController!
-    private var down: (slot: Slot?, at: CGPoint)?
+    private var down: (slot: Slot?, at: CGPoint, control: MusicTileControl?)?
     private var scroll = 0.0, moving = false
     private var pet: (a: PetActor, at: CGPoint)?
     private func petAt(_ p: CGPoint) -> PetActor? { c.state.primary && p.y > DockController.margin + c.state.height - 4 && c.state.hovered == nil ? Pets.shared.hit(p, c.state.k) : nil }
@@ -598,7 +631,8 @@ final class DockContainer: NSView {
         guard let c else { return }
         if e.modifierFlags.contains(.control) { rightMouseDown(with: e); return }
         if let a = petAt(pt(e)) { pet = (a, pt(e)); return }
-        down = (c.slot(at: pt(e).x), pt(e))
+        let point = pt(e), slot = c.slot(at: point.x)
+        down = (slot, point, slot.flatMap { c.musicControl(in: $0, at: point) })
     }
     override func mouseDragged(with e: NSEvent) {
         guard let c else { return }
@@ -620,7 +654,10 @@ final class DockContainer: NSView {
                 if pt(e).x < s.x + 22, pt(e).y > DockController.margin + c.state.height - 26 { Store.shared.ws.widgets.removeAll { $0 == k } } else { rightMouseDown(with: e) }
                 return
             }
-            c.click(c.slot(id: s.id) ?? s, pt(e))
+            let current = c.slot(id: s.id) ?? s
+            // A click that slipped off a transport button must not operate another one.
+            if current.item == .widget(.music), down?.control != c.musicControl(in: current, at: pt(e)) { return }
+            c.click(current, pt(e))
         }
     }
     override func rightMouseDown(with e: NSEvent) {

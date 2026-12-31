@@ -9,7 +9,10 @@ extension WidgetKind {
     var sizes: ClosedRange<Int> { switch self { case .music, .calendar, .weather, .system, .quota: 1...4; default: 1...3 } }
     func note(_ n: Int) -> String {
         switch (self, n) {
-        case (.music, 1): tr("Bìa đĩa", "Album art"); case (.music, 2): tr("Bìa đĩa và nút phát", "Album art and playback"); case (.music, 3): tr("Bìa đĩa, tên bài", "Album art and title"); case (.music, _): tr("Tên bài, nút tới và lui", "Title and playback controls")
+        case (.music, 1): tr("Bìa đĩa", "Album art")
+        case (.music, 2): tr("Phát, bài tiếp", "Play and skip")
+        case (.music, 3): tr("Rê chuột để điều khiển", "Hover for controls")
+        case (.music, _): tr("Tên bài và nút điều khiển", "Title and controls")
         case (.calendar, 1): tr("Ngày hôm nay", "Today’s date"); case (.calendar, 2): tr("Ngày và âm lịch", "Date and lunar date"); case (.calendar, 3): tr("Sự kiện kế tiếp", "Next event"); case (.calendar, _): tr("Cả tuần này", "Week view")
         case (.clock, 1): tr("Mặt kim", "Analog clock"); case (.clock, 2): tr("Giờ và ngày", "Time and date"); case (.clock, _): tr("Giờ và hai thành phố", "Time and two cities")
         case (.weather, 1): tr("Nhiệt độ", "Temperature"); case (.weather, 2): tr("Nhiệt độ, trạng thái trời", "Temperature and conditions"); case (.weather, 3): tr("Cao thấp trong ngày", "Daily high and low"); case (.weather, _): tr("Năm giờ tới", "Next five hours")
@@ -25,12 +28,6 @@ extension WidgetKind {
     /// Nút nằm trong thẻ, tính từ mép phải.
     func press(_ n: Int, fromRight r: Double) -> (() -> Void)? {
         switch self {
-        case .music:
-            if n == 2 || n == 4 {
-                if r < 34 { return { Music.shared.command("next track") } }
-                if r < 62 { return { Music.shared.command("playpause") } }
-                if n == 4 && r < 92 { return { Music.shared.command("previous track") } }
-            } else if n == 3 && r < 38 { return { Music.shared.command("playpause") } }
         case .voice: if Voice.shared.on || n > 1 && r < 40 { return { Voice.shared.toggle() } }
         case .capture:
             if Capture.shared.on { return { Capture.shared.stop() } }
@@ -61,7 +58,6 @@ extension WidgetTile {
     private func round(_ i: String, on: Bool = false, _ d: Double = 27) -> some View {
         Image(systemName: i).font(.system(size: d * 0.44 * k, weight: .semibold)).foregroundStyle(on ? .white : look.ink).frame(width: d * k, height: d * k).background(on ? Theme.rec : look.ink.opacity(0.16), in: Circle())
     }
-    private func plain(_ i: String) -> some View { Image(systemName: i).font(.system(size: 13 * k)).frame(width: 28 * k).swapping() }
     private func gauge(_ n: String, _ v: Double) -> some View {
         ZStack {
             Ring(v: v, color: v > 0.85 ? Color(hex: 0xFF6A4D) : hot == .clear ? look.ink : hot, base: look.ink.opacity(0.18), w: 4 * k)
@@ -72,19 +68,6 @@ extension WidgetTile {
     /// Cỡ nào có cách bày riêng thì ở đây, còn lại dùng bản gốc.
     @ViewBuilder var sized: some View {
         switch (kind, span) {
-        case (.music, 1):
-            ArtView(size: 42 * k, radius: (theme.tileRadius - 5) * k).overlay(alignment: .bottomTrailing) {
-                if Music.shared.playing { Image(systemName: "waveform").font(.system(size: 9 * k, weight: .bold)).foregroundStyle(.white).padding(3 * k).background(.black.opacity(0.7), in: Circle()).offset(x: 2 * k, y: 2 * k) }
-            }
-        case (.music, 2):
-            HStack(spacing: 0) { ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k); Spacer(minLength: 0); plain(Music.shared.playing ? "pause.fill" : "play.fill"); plain("forward.fill") }.padding(.leading, 6 * k).padding(.trailing, 3 * k)
-        case (.music, 4):
-            let m = Music.shared
-            HStack(spacing: 8 * k) {
-                ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k)
-                two(m.hasTrack ? m.title : tr("Nhạc", "Music"), m.hasTrack ? m.artist : tr("Chưa phát", "Not Playing")).frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 0) { plain("backward.fill"); plain(m.playing ? "pause.fill" : "play.fill"); plain("forward.fill") }
-            }.padding(.leading, 6 * k).padding(.trailing, 3 * k)
         case (.calendar, 1):
             TimelineView(.everyMinute) { t in
                 let c = Calendar.current.dateComponents([.day, .weekday], from: t.date)

@@ -7,7 +7,7 @@ private extension View {
     /// Trượt lên xuống khi dock ẩn hiện, áp cho cả ba lớp như nhau.
     func onDock(_ s: DockState) -> some View {
         let th = Store.shared.theme
-        return offset(y: (1 - s.reveal) * (s.height + 60)).opacity(s.reveal < 0.01 ? 0 : 1)
+        return offset(y: s.revealOffset).opacity(s.reveal < 0.01 ? 0 : 1)
             .environment(\.colorScheme, th.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light)).ignoresSafeArea()
     }
 }
@@ -107,6 +107,9 @@ struct DockView: Seen {
         case .folder(let p): Store.shared.config.showLabels ? Apps.shared.name(p) : nil
         case .trash: Store.shared.config.showLabels ? tr("Thùng rác", "Trash") : nil
         case .workspace: Store.shared.ws.displayName
+        case .widget(.music) where Store.shared.config.showLabels && !Arranger.shared.editing && Arranger.shared.kind == nil:
+            if Music.shared.hasTrack, let control = state.musicControl { control.title(playing: Music.shared.playing, system: Music.shared.usesMediaKeys) }
+            else { tr("Mở trình phát", "Open Media") }
         default: nil
         }
     }
@@ -171,7 +174,9 @@ struct SlotView: Seen {
                 .padding(.bottom, 8 * state.k)
         case .widget(let k):
             let q = state.k * Store.shared.config.iconSize / 46, a = Arranger.shared, held = a.kind == k
-            WidgetTile(kind: k, theme: theme, k: q, span: Store.shared.ws.span(k), hovered: state.hovered == slot.id).opacity(held ? 0 : 1)
+            let hovered = state.hovered == slot.id && (k != .music || (!a.editing && a.kind == nil && state.drag == nil))
+            WidgetTile(kind: k, theme: theme, k: q, span: Store.shared.ws.span(k), hovered: hovered,
+                       musicControl: k == .music && hovered ? state.musicControl : nil).opacity(held ? 0 : 1)
                 .overlay { if held { RoundedRectangle(cornerRadius: theme.tileRadius * state.k, style: .continuous).strokeBorder(theme.ink.opacity(0.75), style: StrokeStyle(lineWidth: 1.6, dash: [5, 4])).background(theme.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: theme.tileRadius * state.k, style: .continuous)) } }
                 .overlay(alignment: .topLeading) { if a.editing && a.kind == nil { Image(systemName: "minus").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white).frame(width: 18, height: 18).background(Color(hex: 0x3A3C41), in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.2)).offset(x: -5, y: -5) } }
                 .frame(width: slot.w - 6 * state.k, height: state.height - 14 * state.k)
@@ -211,6 +216,7 @@ struct SlotView: Seen {
 
 struct WidgetTile: Seen {
     var kind: WidgetKind; var theme: Theme; var k: Double; var span = 0; var hovered = false
+    var musicControl: MusicTileControl? = nil
     func f(_ s: Double, _ w: Font.Weight = .medium) -> Font { .system(size: s * k, weight: w) }
 
     var seen: some View {
@@ -225,17 +231,7 @@ struct WidgetTile: Seen {
 
     @ViewBuilder var content: some View {
         switch kind {
-        case .music:
-            let m = Music.shared
-            HStack(spacing: 8 * k) {
-                ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k)
-                VStack(alignment: .leading, spacing: 1 * k) {
-                    Text(m.hasTrack ? m.title : tr("Nhạc", "Music")).font(f(12.5, .semibold))
-                    Text(m.hasTrack ? m.artist : tr("Chưa phát", "Not Playing")).font(f(11)).foregroundStyle(look.sub)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: m.playing ? "pause.fill" : "play.fill").font(.system(size: 14 * k)).frame(width: 22 * k)
-                    .swapping()
-            }.padding(.leading, 6 * k).padding(.trailing, 8 * k)
+        case .music: musicTile
         case .calendar:
             TimelineView(.everyMinute) { t in
                 let c = Calendar.current.dateComponents([.day, .weekday], from: t.date), a = Agenda.shared
