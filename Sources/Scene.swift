@@ -65,7 +65,7 @@ struct Backdrop: View {
 
     var body: some View {
         Canvas { g, s in
-            let all = box(0, 0, s.width, s.height), H = s.height; var r = RNG(s: 91)
+            let all = box(0, 0, s.width, s.height), H = Double(s.height); var r = RNG(s: 91)
             switch id {
             case .quang: g.fill(all, with: v([0x1C1A15, 0x100F0C], s))
             case .phienda:
@@ -140,7 +140,7 @@ struct Backdrop: View {
     }
     /// Gạch bông: bốn viên xoay quanh một bông hoa, có đường chạy viền trên dưới.
     private func tiles(_ g: GraphicsContext, _ s: CGSize) {
-        let q = (s.height - 14 * k) / 1.5, top = 5 * k, cream = Color(hex: 0xF1E4C8), teal = Color(hex: 0x1F6466), ochre = Color(hex: 0xDD9E35), brick = Color(hex: 0xB9482E)
+        let q = (Double(s.height) - 14 * k) / 1.5, top = 5 * k, cream = Color(hex: 0xF1E4C8), teal = Color(hex: 0x1F6466), ochre = Color(hex: 0xDD9E35), brick = Color(hex: 0xB9482E)
         g.fill(box(0, 0, s.width, s.height), with: .color(teal))
         g.scoped { l in
             l.clip(to: box(0, top, s.width, s.height - 14 * k))
@@ -150,8 +150,18 @@ struct Backdrop: View {
                     let c = CGPoint(x: x + q / 2, y: y + q / 2)
                     l.fill(box(x, y, q, q), with: .color((row + col) % 2 == 0 ? cream : Color(hex: 0xE4D1AA)))
                     for (dx, dy) in [(0.0, 0.0), (q, 0), (0, q), (q, q)] { l.scoped { m in m.clip(to: box(x, y, q, q)); m.fill(oval(x + dx, y + dy, q * 0.36, q * 0.36), with: .color(teal)); m.fill(oval(x + dx, y + dy, q * 0.25, q * 0.25), with: .color(ochre)); m.fill(oval(x + dx, y + dy, q * 0.11, q * 0.11), with: .color(brick)) } }
-                    for i in 0..<8 { let a = Double(i) * .pi / 4, L = i % 2 == 0 ? q * 0.4 : q * 0.27; var p = Path(); let e = CGPoint(x: c.x + cos(a) * L, y: c.y + sin(a) * L); p.move(to: c)
-                        p.addQuadCurve(to: e, control: CGPoint(x: c.x + cos(a - 0.5) * L * 0.62, y: c.y + sin(a - 0.5) * L * 0.62)); p.addQuadCurve(to: c, control: CGPoint(x: c.x + cos(a + 0.5) * L * 0.62, y: c.y + sin(a + 0.5) * L * 0.62)); l.fill(p, with: .color(i % 2 == 0 ? brick : teal)) }
+                    for i in 0..<8 {
+                        let angle = Double(i) * .pi / 4
+                        let length = i % 2 == 0 ? q * 0.4 : q * 0.27
+                        func point(_ a: Double, _ distance: Double) -> CGPoint {
+                            CGPoint(x: c.x + cos(a) * distance, y: c.y + sin(a) * distance)
+                        }
+                        var p = Path()
+                        p.move(to: c)
+                        p.addQuadCurve(to: point(angle, length), control: point(angle - 0.5, length * 0.62))
+                        p.addQuadCurve(to: c, control: point(angle + 0.5, length * 0.62))
+                        l.fill(p, with: .color(i % 2 == 0 ? brick : teal))
+                    }
                     l.fill(oval(c.x, c.y, q * 0.07, q * 0.07), with: .color(ochre))
                     l.stroke(box(x, y, q, q), with: .color(Color(hex: 0x6E6048, 0.35)), lineWidth: 0.6)
                     x += q; col += 1 }
