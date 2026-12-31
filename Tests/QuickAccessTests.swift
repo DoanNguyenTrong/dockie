@@ -42,12 +42,34 @@ import SwiftUI
         reverse.steps -= 4
         precondition(reverse.index(count: 3, hasCurrent: true) == 1)
         print("Passed shortcut, cancellation, modifier and selection tests.")
+        exerciseLayout()
         try exerciseThemes(save: CommandLine.arguments.contains("--render"))
         if CommandLine.arguments.contains("--windows") { try exerciseWindows() }
     }
 
+    private static func exerciseLayout() {
+        precondition(QuickAccessLayout(count: 1, selected: 0, screenWidth: 320).visible == 0..<1)
+        precondition(QuickAccessLayout(count: 4, selected: 2, screenWidth: 800).visible == 0..<4)
+
+        let count = 30
+        for screenWidth: CGFloat in [320, 800, 1440] {
+            let first = QuickAccessLayout(count: count, selected: 0, screenWidth: screenWidth)
+            precondition(first.visible.count < count)
+            for selected in 0..<count {
+                let layout = QuickAccessLayout(count: count, selected: selected, screenWidth: screenWidth)
+                let visible = layout.visible
+                precondition(visible.contains(selected) && visible.lowerBound >= 0 && visible.upperBound <= count)
+                precondition(layout.width == first.width, "Paging must keep the switcher width stable")
+                precondition(layout.itemWidth > 0 && layout.spacing >= 0)
+                let row = CGFloat(visible.count) * layout.itemWidth + CGFloat(visible.count - 1) * layout.spacing
+                precondition(row <= layout.width + 0.5 && layout.width + 16 <= screenWidth)
+            }
+        }
+        print("Passed single-row sizing and paging tests.")
+    }
+
     /// Render one live switcher, changing only the shared Appearance preference.
-    /// Synthetic rows keep this test independent of Accessibility and users' windows.
+    /// Use icons from familiar apps if already running. Never query their windows.
     @MainActor private static func exerciseThemes(save: Bool) throws {
         precondition(ProcessInfo.processInfo.environment["BEN_HOME"] != nil, "Use Tests/QuickAccess.sh")
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -55,8 +77,14 @@ import SwiftUI
         store.config.language = .en
         store.config.quickAccessEnabled = true
         store.config.dockEnabled = false
-        let windows = ["Team Calendar", "Design Review", "Project Notes", "Downloads"].enumerated().map { i, title in
-            QuickWindow(app: .current, element: AXUIElementCreateApplication(getpid()), title: title,
+        let apps = [
+            "com.apple.finder", "com.apple.Safari", "com.apple.Notes", "com.apple.mail",
+            "com.apple.iCal", "com.apple.Music", "com.apple.Terminal", "com.apple.Preview",
+            "com.google.Chrome", "com.microsoft.VSCode", "com.apple.systempreferences"
+        ].compactMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
+        let windows = ["Downloads", "Design Review", "Project Notes", "Team Calendar"].enumerated().map { i, title in
+            QuickWindow(app: i < apps.count ? apps[i] : .current,
+                        element: AXUIElementCreateApplication(getpid()), title: title,
                         minimized: i == 3, current: i == 0, rank: i)
         }
         let frame = CGRect(x: 0, y: 0, width: 1280, height: 800)
@@ -82,6 +110,7 @@ import SwiftUI
                 panel.setContentSize(host.fittingSize)
                 RunLoop.main.run(until: Date().addingTimeInterval(0.1))
                 host.layoutSubtreeIfNeeded()
+                precondition(host.bounds.width > host.bounds.height * 2, "Expected a single row of four apps")
                 guard let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
                     preconditionFailure("Cannot capture \(theme) switcher")
                 }
@@ -90,8 +119,9 @@ import SwiftUI
                     try image.representation(using: .png, properties: [:])!.write(to: previews.appendingPathComponent(theme.rawValue + ".png"))
                 }
                 guard samples.contains(theme) else { continue }
-                // Sample empty space in the third row, clear of titles, selection and skyline.
-                let color = image.colorAt(x: image.pixelsWide * 2 / 3, y: image.pixelsHigh * 2 / 3)!.usingColorSpace(.sRGB)!
+                // Probe between the middle tiles, 5pt inside the panel after its 8pt outer margin.
+                let y = image.pixelsHigh - Int(13 * panel.backingScaleFactor)
+                let color = image.colorAt(x: image.pixelsWide / 2, y: y)!.usingColorSpace(.sRGB)!
                 let rgb = [color.redComponent, color.greenComponent, color.blueComponent]
                 func distance(_ other: [CGFloat]) -> CGFloat { zip(rgb, other).map { abs($0 - $1) }.max()! }
                 if let previous = colors[theme] {
