@@ -40,6 +40,8 @@ enum Media {
     var quiet = false
     var memos = false          // Voice Memos đang ghi thay
     var live: LiveTranscript?
+    var textResult: LiveTranscript?
+    var canDiscardAudio: Bool { on && !memos && file != nil }
     @ObservationIgnored private var oldInput: String?
     @ObservationIgnored private var rec: SoundRecorder?
     @ObservationIgnored private var file: URL?
@@ -69,6 +71,7 @@ enum Media {
             guard Memos.shared.ready else { starting = false; own(); return }
             if !cfg.micID.isEmpty { oldInput = AudioIO.shared.useInput(cfg.micID) }
             guard await Memos.shared.start() else { restoreInput(); fail(tr("Voice Memos chưa ghi được. Nếu macOS hỏi quyền cho phím tắt, chọn Always Allow rồi thử lại.", "Voice Memos couldn’t start recording. If macOS asks for shortcut access, choose Always Allow and try again.")); return }
+            textResult = nil
             memos = true; starting = false; since = Date(); AppDelegate.shared.recordingChanged()
         }
     }
@@ -85,29 +88,41 @@ enum Media {
     }
     private func begin() {
         Task { @MainActor in
-            var made: URL?
             do {
                 let mic = cfg.voiceMic ? AudioIO.shared.mic(cfg.micID) : nil
                 if cfg.voiceMic, mic == nil { fail(tr("Không tìm thấy micro nào.", "No microphone found.")); return }
-                let u = try Media.new(tr("Ghi âm", "Recording"), "m4a", Media.voices); made = u
+                let u = cfg.textOnly ? nil : try Media.new(tr("Ghi âm", "Recording"), "m4a", Media.voices)
                 let model = cfg.autoTranscribe ? cfg.speechModel : nil
                 let input = model.map { _ in LiveAudio(mic: mic != nil, system: cfg.voiceSystem) }
                 let r = try SoundRecorder(u, mic: mic, system: cfg.voiceSystem, live: input)
                 r.onBreak = { [weak self, weak r] m in guard let self, let r, self.rec === r else { return }; self.stop(); self.error = m; AppDelegate.shared.show(.voice) }
-                do { try await r.start() } catch { _ = await r.stop(); throw error }
-                if let model, let input { live = LiveTranscript(model: model, input: input.samples) }
-                rec = r; file = u; starting = false; since = Date(); levels = levels.map { _ in 0 }
-                let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-                    guard let self, let r = self.rec, let s = self.since else { return }
-                    self.levels = self.levels.dropFirst() + [pow(10, r.level / 34).clamped(0, 1)]
-                    let q = Date().timeIntervalSince(s) > 3 && !r.hasSound; if q != self.quiet { self.quiet = q }
-                }
-                RunLoop.main.add(t, forMode: .common); timer = t
-                AppDelegate.shared.recordingChanged()
-            } catch { if let made { try? FileManager.default.removeItem(at: made) }; fail(tr("Không ghi được: \(error.localizedDescription)", "Couldn’t record audio. \(error.localizedDescription)")) }
+                do { try await r.start() } catch { _ = await r.stop(discardAudio: true); throw error }
+                var transcript: LiveTranscript?
+                if let model, let input { transcript = LiveTranscript(model: model, input: input.samples) }
+                recordingBegan(r, url: u, transcript: transcript)
+            } catch { fail(tr("Không ghi được: \(error.localizedDescription)", "Couldn’t record audio. \(error.localizedDescription)")) }
         }
     }
-    func stop(_ done: (() -> Void)? = nil) {
+    @MainActor func recordingBegan(_ recorder: SoundRecorder, url: URL?, transcript: LiveTranscript?) {
+        textResult = nil
+        live = transcript
+        rec = recorder
+        file = url
+        starting = false
+        since = Date()
+        levels = levels.map { _ in 0 }
+        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self, let r = self.rec, let s = self.since else { return }
+            self.levels = self.levels.dropFirst() + [pow(10, r.level / 34).clamped(0, 1)]
+            let q = Date().timeIntervalSince(s) > 3 && !r.hasSound
+            if q != self.quiet { self.quiet = q }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        AppDelegate.shared.recordingChanged()
+    }
+
+    func stop(discardAudio: Bool = false, _ done: (() -> Void)? = nil) {
         if memos {
             guard !starting else { done?(); return }
             starting = true
@@ -124,18 +139,25 @@ enum Media {
         AppDelegate.shared.recordingChanged()
         let preview = live
         Task { @MainActor in
-            preview?.stop()
-            let ok = await r.stop()
+            let ok = await r.stop(discardAudio: discardAudio)
+            if r.savedURL == nil {
+                // No second pass is possible. Wait for the recognizer's last words.
+                await preview?.finish()
+                if let preview { textResult = preview }
+            } else {
+                preview?.stop()
+            }
             live = nil
             file = nil
             starting = false
             reload()
-            if !ok { fail(tr("Bản ghi trống, thiết bị không gửi tiếng nào.", "The recording is empty. The device sent no audio.")) }
+            if !ok && !discardAudio { fail(tr("Không lưu được bản ghi. Hãy kiểm tra nguồn âm thanh và dung lượng đĩa.", "Couldn’t finish recording. Check your audio source and available disk space.")) }
             else if let url = r.savedURL, let preview {
                 Transcripts.shared.selected = url
-                Transcripts.shared.enqueue(TranscriptRequest(audio: url, model: preview.model), draft: preview.text)
+                Transcripts.shared.enqueue(TranscriptRequest(audio: url, model: preview.model),
+                                           draft: preview.text, detectedModel: preview.detectedModel)
             }
-            else if cfg.useVoiceMemos { Memos.shared.note = tr("Bản ghi đang ở thư mục Nhạc. Thêm phím tắt để lần sau ghi thẳng vào Voice Memos.", "Saved in Music. Add the shortcut to record directly in Voice Memos next time.") }
+            else if r.savedURL != nil && cfg.useVoiceMemos { Memos.shared.note = tr("Bản ghi đang ở thư mục Nhạc. Thêm phím tắt để lần sau ghi thẳng vào Voice Memos.", "Saved in Music. Add the shortcut to record directly in Voice Memos next time.") }
             done?()
         }
     }
@@ -387,6 +409,22 @@ final class RegionPicker: NSView {
 
 // MARK: - Bảng
 
+struct DiscardAudioButton: View {
+    private let voice = Voice.shared
+    var body: some View {
+        if voice.canDiscardAudio {
+            Button(role: .destructive) {
+                voice.stop(discardAudio: true)
+            } label: {
+                Label(tr("Bỏ âm thanh", "Discard audio"), systemImage: "trash")
+            }
+            .help(voice.live == nil
+                  ? tr("Dừng và xoá bản ghi này.", "Stop and delete this recording.")
+                  : tr("Dừng và chỉ giữ văn bản để sao chép.", "Stop and keep only the text for copying."))
+        }
+    }
+}
+
 struct VoicePanel: View {
     @Bindable var st = Store.shared
     @State private var expanded: URL?
@@ -400,7 +438,11 @@ struct VoicePanel: View {
                 }.buttonStyle(.plain).accessibilityLabel(v.on ? tr("Dừng ghi âm", "Stop Recording") : tr("Bắt đầu ghi âm", "Start Recording")).animation(.snappy(duration: 0.22), value: v.on)
                 VStack(alignment: .leading, spacing: 1) {
                     TimelineView(.periodic(from: .now, by: 0.5)) { t in Text(VN.clock(v.since.map { t.date.timeIntervalSince($0) } ?? 0)).font(.system(size: 28, weight: .semibold)).monospacedDigit() }
-                    Text(v.starting ? (v.on ? tr("Đang lưu…", "Saving…") : tr("Đang chuẩn bị…", "Preparing…")) : v.memos ? tr("Voice Memos đang ghi", "Recording in Voice Memos") : v.on ? tr("Đang ghi", "Recording") : tr("Bấm nút đỏ để ghi", "Click the red button to record")).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(status(v)).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                }
+                if v.canDiscardAudio {
+                    Spacer(minLength: 0)
+                    DiscardAudioButton().controlSize(.small)
                 }
             }
             if v.memos { Button(tr("Mở Voice Memos", "Open Voice Memos")) { Memos.shared.openApp() } }
@@ -417,20 +459,26 @@ struct VoicePanel: View {
                     SourcePickers(mic: $st.config.voiceMic, system: $st.config.voiceSystem)
                     SpeechPickers(compact: true)
                 }.font(.system(size: 13)).disabled(v.starting)
-                HStack {
-                    Text(tr("Tự chép lời", "Auto-transcribe"))
-                    Spacer()
+                HStack(spacing: 12) {
                     Toggle(tr("Tự chép lời", "Auto-transcribe"), isOn: $st.config.autoTranscribe)
-                        .labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(v.starting)
-                }.font(.system(size: 13))
+                    if st.config.autoTranscribe {
+                        Spacer(minLength: 0)
+                        Toggle(tr("Lưu âm thanh", "Save audio"), isOn: $st.config.saveRecordingAudio)
+                    }
+                }.font(.system(size: 13)).toggleStyle(.switch).controlSize(.small).disabled(v.starting)
                 if !st.config.autoTranscribe { MemosRow() }
+                if let result = v.textResult {
+                    TextOnlyResult(live: result, compact: true)
+                        .padding(12)
+                        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                }
             }
             if ScreenAccess.shared.missing && st.config.voiceSystem { AccessNote() }
             else if !v.error.isEmpty || v.denied && st.config.voiceMic {
                 Text(v.denied && st.config.voiceMic ? tr("Dockie chưa được dùng micro.", "Dockie doesn’t have microphone access.") : v.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 if v.denied && st.config.voiceMic { Button(tr("Mở phần Micro", "Open Microphone Settings")) { openPrivacy("Microphone") } }
             }
-            if v.live == nil {
+            if v.live == nil && v.textResult == nil {
                 Divider()
                 history(v)
             }
@@ -448,8 +496,24 @@ struct VoicePanel: View {
         .onChange(of: transcripts.selected) { _, audio in expanded = audio }
     }
 
+    private func status(_ voice: Voice) -> String {
+        if voice.starting { return voice.on || voice.live != nil ? tr("Đang hoàn tất…", "Finishing…") : tr("Đang chuẩn bị…", "Preparing…") }
+        if voice.memos { return tr("Voice Memos đang ghi", "Recording in Voice Memos") }
+        if voice.on { return voice.canDiscardAudio ? tr("Đang ghi", "Recording") : tr("Chỉ chép lời", "Text only") }
+        if st.config.textOnly { return tr("Chỉ chép lời, không lưu âm thanh", "Text only · Audio won’t be saved") }
+        return tr("Bấm nút đỏ để ghi", "Click the red button to record")
+    }
+
     @ViewBuilder private func history(_ v: Voice) -> some View {
-        if v.files.isEmpty { Text(st.config.useVoiceMemos && Memos.shared.ready ? tr("Bản ghi sẽ nằm trong app Voice Memos.", "Recordings will be saved in Voice Memos.") : tr("Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.", "Recordings will be saved in Music/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
+        if v.files.isEmpty {
+            if st.config.textOnly {
+                Text(tr("Sao chép văn bản trước khi bắt đầu lần mới hoặc thoát Dockie.",
+                        "Copy the text before starting again or quitting Dockie."))
+                    .font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(st.config.useVoiceMemos && Memos.shared.ready ? tr("Bản ghi sẽ nằm trong app Voice Memos.", "Recordings will be saved in Voice Memos.") : tr("Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.", "Recordings will be saved in Music/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim)
+            }
+        }
         else {
             VStack(spacing: 2) { ForEach(v.files.prefix(5), id: \.self) { u in
                 let request = TranscriptRequest(audio: u, model: st.config.speechModel)

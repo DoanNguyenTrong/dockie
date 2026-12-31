@@ -88,6 +88,34 @@ struct LiveTranscriptView: View {
     }
 }
 
+/// In-memory only. This stays available when the user closes and reopens the panel.
+struct TextOnlyResult: View {
+    let live: LiveTranscript
+    var compact = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text(tr("Bản chép lời", "Transcript")).font(.headline)
+                Spacer()
+                if !live.text.isEmpty { CopyTranscriptButton(text: live.text) }
+                Button(tr("Xoá", "Clear"), role: .destructive) { Voice.shared.textResult = nil }
+            }
+            if !live.text.isEmpty {
+                LiveTranscriptText(text: live.text).frame(height: compact ? 108 : 150)
+            }
+            if let failure = live.failure {
+                Text(failure.message).foregroundStyle(.secondary)
+            }
+            Text((live.detectedModel ?? live.model).title).font(.caption).foregroundStyle(.secondary)
+            Text(tr("Không lưu âm thanh. Sao chép văn bản trước khi bắt đầu lần mới hoặc thoát.",
+                    "No audio saved. Copy the text before starting again or quitting."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct LiveTranscriptText: View {
     let text: String
 

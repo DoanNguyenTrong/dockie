@@ -15,17 +15,26 @@ struct RecordingsTab: View {
         Form {
             Section {
                 SpeechPickers().disabled(voice.on || voice.starting)
-                Toggle(tr("Chép lời trực tiếp và lưu khi dừng ghi", "Transcribe live and save when recording stops"),
+                Toggle(tr("Chép lời trực tiếp", "Transcribe while recording"),
                        isOn: $store.config.autoTranscribe)
                     .disabled(voice.on || voice.starting)
+                if store.config.autoTranscribe {
+                    Toggle(tr("Lưu âm thanh", "Save audio"), isOn: $store.config.saveRecordingAudio)
+                        .disabled(voice.on || voice.starting)
+                }
             } header: {
                 Text(tr("Chuyển giọng nói thành văn bản", "Speech to Text"))
             } footer: {
-                Text(store.config.autoTranscribe
+                if store.config.textOnly {
+                    Text(tr("Âm thanh chỉ được xử lý trong bộ nhớ. Sao chép văn bản trước khi bắt đầu lần mới hoặc thoát Dockie.",
+                            "Audio is processed in memory. Copy the text before starting again or quitting Dockie."))
+                } else {
+                    Text(store.config.autoTranscribe
                      ? tr("Dockie tự ghi thay cho Voice Memos và lưu tệp văn bản cạnh bản ghi trong Nhạc/Dockie. Âm thanh được xử lý trên máy.",
                           "Dockie records directly while this is on. Audio stays on this Mac and transcripts are saved beside recordings in Music/Dockie.")
                      : tr("Chọn ngôn ngữ của bản ghi. TinyASR có sẵn trong Dockie. Cả hai mô hình đều xử lý trên máy.",
                           "Choose the language spoken in the recording. TinyASR is built in. Both models run on this Mac."))
+                }
             }
 
             Section {
@@ -39,11 +48,13 @@ struct RecordingsTab: View {
                         TimelineView(.periodic(from: .now, by: 1)) { t in
                             Text(VN.clock(voice.since.map { t.date.timeIntervalSince($0) } ?? 0)).monospacedDigit()
                         }
+                        DiscardAudioButton()
                     }
                     Spacer()
                     Text("⌃⌥M").foregroundStyle(.secondary)
                 }
                 if let live = voice.live { LiveTranscriptView(live: live) }
+                if let result = voice.textResult { TextOnlyResult(live: result) }
                 if !voice.on && !voice.starting {
                     SourcePickers(mic: $store.config.voiceMic, system: $store.config.voiceSystem, deviceWidth: 340)
                     if !store.config.autoTranscribe { MemosRow() }
