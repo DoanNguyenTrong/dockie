@@ -55,6 +55,6 @@ Tests/QuickAccess.sh
 Tests/run.sh Tests/VoicePanelTests.swift
 ```
 
-The integration and recording popup tests need a logged-in graphical session. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
+Run the UI checks in a logged-in graphical session. Use `Tests/run.sh Tests/IntegrationTests.swift --windows` to check that opening and closing Dockie windows updates the app’s visibility in Command+Tab. Use `Tests/QuickAccess.sh --render` for transparent decorations in `build/app-switcher/` and `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
 
 Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.
