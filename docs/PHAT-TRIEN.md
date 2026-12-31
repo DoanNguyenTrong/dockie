@@ -19,7 +19,9 @@ Khi đang sửa, dùng `FAST="-Onone -j8" ./build.sh` để dựng nhanh vào c�
 
 `Sources/QuickAccess.swift` chỉ bật khi người dùng chọn Truy cập nhanh. Dockie dò cửa sổ qua Trợ năng và dùng sự kiện bàn phím để nhận ⌥Tab. Tắt dock thì ngừng tạo bảng dock, trả Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh.
 
-Bảng Truy cập nhanh dùng chung giao diện với dock, kể cả khi tắt dock. Phần đầu bảng dùng cảnh tĩnh từ `DockStrip`. Chạy `Tests/QuickAccess.sh --render` để xem từng giao diện trong `build/quick-access/`.
+Bảng Truy cập nhanh dùng chung giao diện với dock, kể cả khi tắt dock. Phần đầu bảng dùng cảnh tĩnh từ `DockStrip`. Các biểu tượng nằm trên một hàng, tên ứng dụng ở dưới và tiêu đề cửa sổ đang chọn ở trên. Chạy `Tests/QuickAccess.sh --render` để xem từng giao diện trong `build/quick-access/`.
+
+Bấm biểu tượng bong bóng thoại cạnh bản ghi để xem hoặc ẩn bản chép lời ngay trong bảng ghi âm. Nút **Sao chép** lấy toàn bộ văn bản. Chạy `Tests/run.sh Tests/VoicePanelTests.swift --render` để xem bản tiếng Việt và tiếng Anh trong `build/voice-panel/`.
 
 Xem lệnh chạy kiểm tra trong [hướng dẫn](GETTING-STARTED.md#verification).
 

@@ -25,15 +25,15 @@ Choose **English** in the welcome window or in **Cài đặt → Chung → Ngôn
 
 Open **Settings → Appearance**. **Dock** starts on and **Quick Access** starts off. Turning off the dock restores the macOS Dock if Dockie was replacing it. Turning the dock back on reapplies your replacement preference.
 
-Choose a theme in **Appearance** to style both the dock and Quick Access. The switcher keeps the theme even when the dock is off. Animated themes show a still scene above the window list.
+Choose a theme in **Appearance** to style both the dock and Quick Access. The switcher keeps the theme even when the dock is off. Animated themes show a still scene above the icons.
 
-Enable **Quick Access** and allow Dockie in **System Settings → Privacy & Security → Accessibility**. Dockie checks again when permission changes. The switcher lists individual windows, including minimized windows and multiple windows of the same app.
+Enable **Quick Access** and allow Dockie in **System Settings → Privacy & Security → Accessibility**. Dockie checks again when permission changes. Each window has an icon with the app name underneath. The selected window’s title appears above the row, so you can distinguish windows of the same app. Minimized windows remain available. If the icons fill the screen, keep pressing Tab to move along the row.
 
 | Shortcut | Action |
 |---|---|
 | Hold Option (Alt) and press Tab | Select the next window |
 | Hold Shift and Option and press Tab | Select the previous window |
-| Release Option, press Return or click a row | Bring the selected window forward |
+| Release Option, press Return or click an icon | Bring the selected window forward |
 | Escape | Cancel without changing windows |
 
 Command+Tab still opens the macOS app switcher. Quick Access does not require Screen Recording.
@@ -43,8 +43,8 @@ Command+Tab still opens the macOS app switcher. Quick Access does not require Sc
 1. Open **Settings → Recordings** and select the model and spoken language. **Telegram TinyASR** includes Vietnamese, English, Spanish, Italian and Portuguese. **Apple Speech** lists languages supported by the Mac. A down arrow marks languages that require a one-time download from Apple. Choose **Download** to install one.
 2. Select an input, system output, or both. macOS may ask for Microphone or Screen & System Audio Recording access. Selecting another output also changes your Mac’s sound output.
 3. Enable **Transcribe automatically after recording** to have Dockie record and transcribe locally. For manual transcription, turn off **Save to Voice Memos** before recording. Dockie cannot read audio saved privately by Voice Memos.
-4. Use **Record Audio** or Control+Option+M to start and stop. To transcribe an existing Dockie recording, click the speech bubble beside it on the dock, or select it in **Recordings and Transcripts** and click **Transcribe**.
-5. Read, select or copy the text, or open the saved text file. To try a second model or language, change the selection and click **Transcribe** again. Switching back shows the previous transcript. Canceling a job leaves the audio intact.
+4. Use **Record Audio** or Control+Option+M to start and stop. With **Auto-transcribe** on, the recording popup shows the transcript below the new recording. Click the speech bubble next to a recent recording to transcribe it, show its saved text or collapse it.
+5. Select part of the text or click **Copy** to copy the whole transcript, including any text below the scroll area. For older recordings, go to **Settings → Recordings → Recordings and Transcripts**. There you can open the saved text file or choose another model and click **Transcribe**. Switching back shows the previous transcript. Canceling a job leaves the audio intact.
 
 Recordings live in `~/Music/Dockie`. A file such as `Recording.m4a.dockie-tinyasr-en.txt` sits beside its source audio. Dockie processes one recording at a time and finishes pending jobs before quitting. Moving a recording to the Trash from Dockie also moves transcripts still tagged as created by Dockie. Externally edited or moved text files may need separate cleanup.
 
@@ -58,8 +58,9 @@ Tests/run.sh Tests/IntegrationTests.swift
 Tests/TinyASR.sh
 Tests/AppleSpeech.sh
 Tests/QuickAccess.sh
+Tests/run.sh Tests/VoicePanelTests.swift
 ```
 
-The integration and Quick Access tests need a logged-in graphical session. Run `Tests/QuickAccess.sh --render` to save previews of every theme in `build/quick-access/`. To exercise real window activation and restoration from a terminal with Accessibility access, use `Tests/QuickAccess.sh --windows`.
+The integration, Quick Access and recording popup tests need a logged-in graphical session. Run `Tests/QuickAccess.sh --render` to save previews of every theme in `build/quick-access/`. To exercise real window activation and restoration from a terminal with Accessibility access, use `Tests/QuickAccess.sh --windows`. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
 
 Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.
