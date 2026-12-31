@@ -70,15 +70,15 @@ private struct InterfaceSection: View {
             }
             Toggle(isOn: $store.config.quickAccessEnabled) {
                 Label(tr("Trình chuyển ứng dụng", "App Switcher"), systemImage: "macwindow.on.rectangle")
-                Text(tr("Trang trí viền trình chuyển ứng dụng ⌘Tab của macOS theo giao diện đã chọn.",
-                        "Apply the selected theme to the edges of the macOS ⌘Tab app switcher."))
+                Text(tr("Dùng giao diện và hiệu ứng chuyển động của dock khi chuyển ứng dụng bằng ⌘Tab.",
+                        "Use the dock’s theme and animations when switching apps with ⌘Tab."))
             }
             if store.config.quickAccessEnabled {
                 TimelineView(.periodic(from: .now, by: 2)) { _ in
                     if !AXIsProcessTrusted() {
                         HStack {
-                            Text(tr("Cho phép Dockie trong Trợ năng để định vị viền trang trí.",
-                                    "Allow Dockie in Accessibility to position the decoration."))
+                            Text(tr("Cho phép Dockie trong Trợ năng để nhận biết thứ tự ứng dụng và ứng dụng đang chọn.",
+                                    "Allow Dockie in Accessibility to follow the app order and selection."))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Button(tr("Mở phần Trợ năng", "Open Accessibility")) {
