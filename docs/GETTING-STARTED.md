@@ -113,6 +113,7 @@ Tests/run.sh Tests/WidgetSectionsTests.swift --drag
 Tests/run.sh Tests/MediaSourcesTests.swift
 Tests/run.sh Tests/MediaTests.swift
 Tests/run.sh Tests/MusicTileTests.swift
+Tests/run.sh Tests/MediaInteractionTests.swift --render
 Tests/run.sh Tests/PlayerTests.swift
 Tests/run.sh Tests/UpdaterTests.swift
 Tests/TinyASR.sh
