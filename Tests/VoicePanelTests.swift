@@ -1,0 +1,85 @@
+import AppKit
+import SwiftUI
+
+/// Run with Tests/run.sh Tests/VoicePanelTests.swift [--render] in a logged-in macOS session.
+@main @MainActor enum VoicePanelTests {
+    static func main() throws {
+        precondition(ProcessInfo.processInfo.environment["BEN_HOME"] != nil, "Use Tests/run.sh")
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        let store = Store.shared
+        store.config.language = .en
+        store.config.theme = .dienbien
+        store.config.autoTranscribe = true
+        store.config.tinyASRModel = .en
+        let queue = Transcripts.shared
+
+        // Saved sidecars let the popup run without microphone, speech recognition or personal files.
+        let brief = "Please send the revised design on Friday.\nWe’ll review it together at 10 am."
+        let long = String(repeating: "Hãy gửi bản thiết kế mới vào thứ Sáu. Chúng ta sẽ cùng xem lại lúc 10 giờ.\n", count: 12)
+        func recording(_ name: String, _ text: String) throws -> URL {
+            let url = try Media.new(name, "m4a", Media.voices)
+            try Data().write(to: url)
+            try TranscriptRequest(audio: url, model: store.config.speechModel).save(text)
+            return url
+        }
+        let older = try recording("Recording", long)
+        _ = try recording("Recording", "Another recording.")
+        let latest = try recording("Recording", brief)
+        queue.selected = latest
+
+        let panel = KeyPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.appearance = NSApp.appearance
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        let host = FirstClickView(rootView: PopFrame(kind: .widget(.voice), theme: store.theme) { [weak panel] size in
+            panel?.setContentSize(size)
+        })
+        host.sizingOptions = []
+        panel.contentView = host
+        panel.setFrame(CGRect(origin: CGPoint(x: -4000, y: -4000), size: host.fittingSize), display: true)
+        panel.orderBack(nil)
+        defer { panel.orderOut(nil) }
+
+        // Inspect the selectable text fields inside this test's own SwiftUI host.
+        func selectableText(_ view: NSView) -> [String] {
+            if let field = view as? NSTextField, field.isSelectable { return [field.stringValue] }
+            return view.subviews.flatMap(selectableText)
+        }
+        func expect(_ text: String?, _ name: String) throws {
+            let expected = text.map { [$0] } ?? []
+            for _ in 0..<40 {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                if selectableText(host) == expected { break }
+            }
+            // Avoid including the user's device name in synthetic screenshots.
+            AudioIO.shared.defaultInput = "Built-in Microphone"
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            host.layoutSubtreeIfNeeded()
+            precondition(selectableText(host) == expected, "Unexpected selectable transcript in \(name): \(selectableText(host))")
+            precondition(!queue.isBusy, "Displaying an existing transcript must not restart recognition")
+            if CommandLine.arguments.contains("--render") {
+                let dir = URL(fileURLWithPath: "build/voice-panel", isDirectory: true)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let image = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+                host.cacheDisplay(in: host.bounds, to: image)
+                try image.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent(name + ".png"))
+            }
+        }
+
+        try expect(brief, "en")
+        let shortSize = host.bounds.size
+        store.config.language = .vi
+        queue.selected = older
+        try expect(long, "vi")
+        precondition(host.bounds.width == shortSize.width && host.bounds.height <= shortSize.height + 120)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        precondition(TranscriptDetail.copy(selectableText(host)[0], to: pasteboard))
+        precondition(pasteboard.string(forType: .string) == long, "Copy must include text below the scroll area")
+        queue.selected = nil
+        try expect(nil, "collapsed")
+        precondition(host.bounds.height < shortSize.height)
+        print("Passed inline transcript selection, switching, scrolling, full-text copy and collapse.")
+    }
+}
