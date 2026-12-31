@@ -39,8 +39,9 @@ Dockie appears in Command+Tab while its Settings or Welcome window is open, even
 1. Open the dock’s audio recording widget. Choose **Model** and **Language** below the input and output menus. These choices also appear in **Settings → Recordings**. Each model remembers its own spoken language. **Telegram TinyASR** includes Vietnamese, English, Spanish, Italian and Portuguese. **Apple Speech** lists languages supported by the Mac. A down arrow marks languages that require a one-time download from Apple. Choose **Download** in the widget to install one.
 2. Select an input, system output, or both. macOS may ask for Microphone or Screen & System Audio Recording access. Selecting another output also changes your Mac’s sound output.
 3. Enable **Auto-transcribe** in the widget to have Dockie record and transcribe locally. For manual transcription, turn off **Save to Voice Memos** before recording. Dockie cannot read audio saved privately by Voice Memos.
-4. Click the red record button or press Control+Option+M to start and stop. With **Auto-transcribe** on, the widget shows the transcript below the new recording. Click the speech bubble next to a recent recording to transcribe it, show its saved text or collapse it.
-5. Select part of the text or click **Copy** to copy the whole transcript, including any text below the scroll area. To try a different model or language, switch it in the widget and click **Transcribe**. Switching back shows the previous transcript. Canceling a job leaves the audio intact. For older recordings or to open a saved text file, go to **Settings → Recordings → Recordings and Transcripts**.
+4. Click the red record button or press Control+Option+M. With **Auto-transcribe** on, live text appears in the widget and **Settings → Recordings** in the language you chose. You can copy it while you speak. Words may change as the model hears more audio. You can close and reopen the widget without losing the live text.
+5. Stop recording with the same control. Dockie shows a copyable draft while it processes the complete file and saves the final transcript. Click the speech bubble next to a recent recording to transcribe it, show its saved text or collapse it.
+6. Select part of the text or click **Copy** to copy the whole transcript, including any text below the scroll area. To try a different model or language, switch it in the widget and click **Transcribe**. Switching back shows the previous transcript. Canceling a job leaves the audio intact. For older recordings or to open a saved text file, go to **Settings → Recordings → Recordings and Transcripts**.
 
 Recordings live in `~/Music/Dockie`. A file such as `Recording.m4a.dockie-tinyasr-en.txt` sits beside its source audio. Dockie processes one recording at a time and finishes pending jobs before quitting. Moving a recording to the Trash from Dockie also moves transcripts still tagged as created by Dockie. Externally edited or moved text files may need separate cleanup.
 
@@ -53,10 +54,13 @@ Tests/run.sh Tests/LocalizationTests.swift
 Tests/run.sh Tests/IntegrationTests.swift
 Tests/TinyASR.sh
 Tests/AppleSpeech.sh
+Tests/run.sh Tests/LiveAudioTests.swift
+Tests/run.sh Tests/LiveTinyASRTests.swift
+Tests/run.sh Tests/LiveAppleSpeechTests.swift
 Tests/QuickAccess.sh
 Tests/run.sh Tests/VoicePanelTests.swift
 ```
 
-Run the UI checks in a logged-in graphical session. Use `Tests/run.sh Tests/IntegrationTests.swift --windows` to check that opening and closing Dockie windows updates the app’s visibility in Command+Tab. Use `Tests/QuickAccess.sh --render` to save a screenshot of the full switcher for each theme in `build/app-switcher/`. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
+Run the UI checks in a logged-in graphical session. Use `Tests/run.sh Tests/IntegrationTests.swift --windows` to check that opening and closing Dockie windows updates the app’s visibility in Command+Tab. Use `Tests/QuickAccess.sh --render` to render sample app rows for each theme in `build/app-switcher/`. To verify window stacking, hold Command+Tab on the running app and check that only one name appears below the selected icon. The isolated previews omit the underlying system panel. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
 
 Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.

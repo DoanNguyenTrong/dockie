@@ -23,7 +23,7 @@ Dockie dùng quyền Trợ năng để đọc tên ứng dụng, vị trí các 
 
 Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào còn mở, kể cả khi tắt **Trình chuyển ứng dụng**. Khi tắt dock, Dockie trả lại Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh. Chạy `Tests/QuickAccess.sh` để kiểm tra hoặc `Tests/QuickAccess.sh --render` để lưu ảnh toàn bộ bảng ⌘Tab của từng giao diện vào `build/app-switcher/`.
 
-Chọn **Mô hình** và **Ngôn ngữ** ngay trong bảng ghi âm. Bảng này và Cài đặt dùng chung `SpeechPickers`. Bấm biểu tượng bong bóng thoại cạnh bản ghi để xem hoặc ẩn bản chép lời. Nút **Sao chép** lấy toàn bộ văn bản. Chạy `Tests/run.sh Tests/VoicePanelTests.swift --render` để xem bản tiếng Việt và tiếng Anh trong `build/voice-panel/`.
+Chọn **Mô hình** và **Ngôn ngữ** ngay trong bảng ghi âm. Bảng này và Cài đặt dùng chung `SpeechPickers`. Khi bật **Tự chép lời**, `LiveAudio` đồng bộ tiếng micro và tiếng máy theo mốc thời gian rồi chuyển thành âm thanh mono 16 kHz. `LiveTranscript` cập nhật bản nháp ngay khi đang ghi, kể cả khi đóng bảng. Khi dừng, Dockie xử lý toàn bộ bản ghi để lưu văn bản. Người dùng vẫn có thể sao chép bản nháp trong lúc chờ. Bấm biểu tượng bong bóng thoại cạnh bản ghi để xem hoặc ẩn bản chép lời. Nút **Sao chép** lấy toàn bộ văn bản. Chạy `Tests/run.sh Tests/VoicePanelTests.swift --render` để xem bản tiếng Việt và tiếng Anh trong `build/voice-panel/`.
 
 Xem lệnh chạy kiểm tra trong [hướng dẫn](GETTING-STARTED.md#verification).
 
