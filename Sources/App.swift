@@ -258,6 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Hiding Dockie's settings must not hide the dock on any display.
         docks.forEach { $0.panel.canHide = false }
         docks.first?.state.primary = true
+        moved() // The pointer may already be on a newly connected display’s bottom edge.
     }
 
     private func buildMenuBar() {

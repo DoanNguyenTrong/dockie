@@ -251,7 +251,10 @@ private struct DockBehaviorSections: View {
                 Picker(tr("Độ mượt của cảnh", "Dock animation rate"), selection: $s.config.smooth) {
                     ForEach(Smooth.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                Toggle(tr("Hiện trên mọi màn hình", "Show on all displays"), isOn: $s.config.allScreens)
+                Toggle(isOn: $s.config.allScreens) {
+                    Text(tr("Hiện trên mọi màn hình", "Show on all displays"))
+                    Text(tr("Nếu tắt, Dockie chỉ hiện trên màn hình chính.", "When off, Dockie appears only on the primary display."))
+                }
                 Toggle(tr("Hiện ứng dụng đang mở chưa ghim", "Show unpinned running apps"), isOn: $s.config.showOtherRunning)
             }
             Section(tr("Thông báo trên Dock", "Dock notifications")) {

@@ -81,7 +81,7 @@ struct Config: Codable {
     var magnify = 1.55
     var hideMode = HideMode.dodge
     var room = RoomMode.full    // chừa chỗ cho dock khi luôn hiện
-    var allScreens = false
+    var allScreens = true
     var showLabels = true
     var showBoat = true
     var smooth = Smooth.auto    // số hình mỗi giây của cảnh
