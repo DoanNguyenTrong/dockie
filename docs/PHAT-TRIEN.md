@@ -2,14 +2,14 @@
 
 Dành cho ai muốn sửa mã hoặc tự dựng app. Cần Xcode hoặc Command Line Tools 26 trở lên, Git và Rust ổn định có Cargo (hỗ trợ Rust 2024).
 
-- `./build.sh` dựng app vào `~/Library/Caches/dockie-build`.
+- `./build.sh` tạo `build/Dockie.app` trong dự án. Chạy `open build/Dockie.app` từ thư mục gốc để mở app.
 - `./build.sh install` dựng rồi cài vào `/Applications/Dockie.app`.
 - Cấu hình nằm ở `~/Library/Application Support/Dockie/config.json`.
 - Nếu Dock macOS không trở lại, chạy `"/Applications/Dockie.app/Contents/MacOS/Dockie" --restore-dock`.
 
 Biến môi trường khi thử: `BEN_HOME` (cấu hình riêng), `BEN_DOCK_DOMAIN` (Dock giả), `BEN_HOUR` (giờ giả), `BEN_OPEN` (mở bảng), `BEN_SELFTEST=1`, `BEN_T` (mốc thời gian của cảnh), `BEN_AWAKE=1` (không cho cảnh nghỉ).
 
-Dựng nhanh khi đang sửa: `FAST="-Onone -j8" ./build.sh`. Không cài và không đo tốc độ bằng bản này.
+Khi đang sửa, dùng `FAST="-Onone -j8" ./build.sh` để dựng nhanh vào cùng đường dẫn `build/Dockie.app`. Không cài và không đo tốc độ bằng bản này.
 
 ## Kiểm tra Dockie
 

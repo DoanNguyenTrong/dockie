@@ -78,7 +78,9 @@ killall Dock
 
 ## Tự dựng
 
-Cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). Chạy `./build.sh`, hoặc `./build.sh install` để dựng rồi cài. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
+Cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).
+
+Từ thư mục gốc của dự án, chạy `./build.sh` để tạo `build/Dockie.app`, rồi chạy `open build/Dockie.app` để mở ứng dụng. Dùng `./build.sh install` để dựng và cài vào `/Applications`. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
 
 ## Nguồn hình
 

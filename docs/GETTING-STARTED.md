@@ -8,12 +8,14 @@ Use an Apple silicon Mac with macOS 26 or later, Xcode 26 or its Command Line To
 
 ```sh
 ./build.sh
-open ~/Library/Caches/dockie-build/Dockie.app
+open build/Dockie.app
 ```
+
+For a faster development build, run `FAST="-Onone -j8" ./build.sh`. Both build modes write to `build/Dockie.app` inside the repository.
 
 The first build fetches the [pinned TinyASR source and models](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84). The build cache lives in `build/tinyasr`. The app includes the native runtime, two model packs, voice activity detection, paragraph segmentation and [third-party notices](../tools/tinyasr-notices.txt). Running TinyASR requires neither Rust nor a network connection.
 
-To install the app in Applications, run `./build.sh install`. This replaces a previous Dockie installation. Quit Dock Studio before launching Dockie. On first launch Dockie copies an existing `~/Library/Application Support/Ben/config.json` to `~/Library/Application Support/Dockie/config.json` if needed. Older recordings and screenshots stay in their original folders. The app has a new bundle identifier, so macOS may ask for permissions again.
+To install the app at `/Applications/Dockie.app`, run `./build.sh install`. This replaces a previous Dockie installation. Quit Dock Studio before launching Dockie. On first launch Dockie copies an existing `~/Library/Application Support/Ben/config.json` to `~/Library/Application Support/Dockie/config.json` if needed. Older recordings and screenshots stay in their original folders. The app has a new bundle identifier, so macOS may ask for permissions again.
 
 ## Choose a language
 

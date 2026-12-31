@@ -1,10 +1,11 @@
 #!/bin/zsh
-# Dựng Dockie.app vào ~/Library/Caches/dockie-build. Thêm "install" để chép vào /Applications.
+# Dựng ứng dụng vào build/Dockie.app. Thêm "install" để chép vào /Applications.
 # FAST="-Onone -j8" ./build.sh: dựng nhanh để xem hình, không dùng để cài.
 set -e
 cd "${0:A:h}"
 SDK=$(xcrun --sdk macosx --show-sdk-path)
-OUT=~/Library/Caches/dockie-build; mkdir -p $OUT
+OUT="$PWD/build"
+mkdir -p "$OUT"
 APP="$OUT/Dockie.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 tools/tinyasr.sh "$APP/Contents/Resources"
