@@ -26,7 +26,9 @@ Choose **English** in the welcome window or in **Cài đặt → Chung → Ngôn
 In **Settings → Appearance**, choose a theme and turn either feature on or off independently.
 
 - **Dock** starts on. If Dockie was replacing the macOS Dock, turning this off restores it. Turning it back on reapplies your replacement preference.
-- **App Switcher** starts off. Turn it on to decorate the edges of the macOS app switcher with your theme. This works with the dock off and requires neither Accessibility nor Screen Recording permission.
+- **App Switcher** starts off. Turn it on to decorate the edges of the macOS app switcher with your theme, even when the dock is off.
+
+To position the decoration, Dockie needs **Accessibility** access. Enable Dockie in **System Settings → Privacy & Security → Accessibility**. The decoration requires no Screen Recording access. Command+Tab works normally even if you leave Accessibility off.
 
 Hold Command and press Tab to switch apps as usual. macOS controls the icons, app order and selection. Dockie appears in the switcher while its Settings or Welcome window is open, even if the decoration is off. When both windows are closed, Dockie leaves the switcher and stays available in the menu bar.
 

@@ -17,7 +17,7 @@ Khi đang sửa, dùng `FAST="-Onone -j8" ./build.sh` để dựng nhanh vào c�
 
 `Sources/Language.swift` quản lý ngôn ngữ giao diện. Đặt chuỗi trong `tr("Tiếng Việt", "English")` ở lúc hiển thị để tránh giữ bản dịch cũ trong bộ nhớ đệm. macOS chọn ngôn ngữ hộp thoại cấp quyền theo hệ thống từ `Assets/*.lproj`.
 
-Trong **Cài đặt → Giao diện**, hai tuỳ chọn **Dock** và **Trình chuyển ứng dụng** hoạt động độc lập. Khi bật **Trình chuyển ứng dụng**, Dockie trang trí viền bảng ⌘Tab theo giao diện đã chọn. macOS vẫn xử lý phím tắt, sắp xếp biểu tượng và chuyển ứng dụng. Phần trang trí không cần quyền Trợ năng hay Ghi màn hình. Chạy `Tests/QuickAccess.sh` để kiểm tra.
+Trong **Cài đặt → Giao diện**, hai tuỳ chọn **Dock** và **Trình chuyển ứng dụng** hoạt động độc lập. Khi bật **Trình chuyển ứng dụng**, Dockie trang trí viền bảng ⌘Tab theo giao diện đã chọn. macOS vẫn xử lý phím tắt, sắp xếp biểu tượng và chuyển ứng dụng. Dockie cần quyền Trợ năng để đặt viền đúng vị trí, không cần quyền Ghi màn hình. Nếu chưa có quyền Trợ năng, ⌘Tab vẫn hoạt động như thường lệ. Chạy `Tests/QuickAccess.sh` để kiểm tra.
 
 Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào còn mở, kể cả khi tắt trang trí. Khi tắt dock, Dockie trả lại Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh.
 

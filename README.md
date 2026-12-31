@@ -18,7 +18,7 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn cũn
 ## Bắt đầu
 
 - **Ngôn ngữ** — Chọn Tiếng Việt hoặc English ở màn hình chào hoặc **Cài đặt → Chung**.
-- **Trình chuyển ứng dụng** — Bật trong **Cài đặt → Giao diện** để trang trí viền bảng ⌘Tab. Bạn vẫn chuyển ứng dụng như thường lệ, kể cả khi tắt dock. Tính năng này không cần quyền Trợ năng hay Ghi màn hình. Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
+- **Trình chuyển ứng dụng** — Bật trong **Cài đặt → Giao diện** rồi cấp quyền **Trợ năng** cho Dockie để đặt viền trang trí đúng vị trí quanh bảng ⌘Tab. Viền vẫn hiện khi tắt dock và không cần quyền Ghi màn hình. Nếu chưa cấp quyền Trợ năng, bạn vẫn dùng ⌘Tab như thường lệ. Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
 - **Ghi âm** — Trong **Cài đặt → Ghi âm**, chọn mô hình và ngôn ngữ nói. Telegram TinyASR có sẵn tiếng Việt, Anh, Tây Ban Nha, Ý và Bồ Đào Nha. Apple Speech dùng các ngôn ngữ macOS hỗ trợ. Chọn **Tải về** nếu máy chưa có ngôn ngữ đó.
 - **Chép lời** — Bấm biểu tượng văn bản cạnh bản ghi hoặc bật tự động chép lời. Dockie sẽ tự ghi khi bật tuỳ chọn này vì không đọc được bản ghi do Voice Memos lưu. Tệp âm thanh và văn bản theo từng mô hình nằm ở `~/Music/Dockie`. Có thể đổi mô hình rồi chép lại cùng một bản ghi.
 
@@ -40,7 +40,7 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy.
 
 | Quyền | Dùng để |
 |---|---|
-| Accessibility | Hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
+| Accessibility | Đặt viền trang trí quanh bảng ⌘Tab, hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
 | Screen Recording | Chụp, quay màn hình, ghi tiếng của máy |
 | Microphone | Ghi âm, quay video kèm tiếng |
 | Calendar | Hiện sự kiện kế tiếp |
