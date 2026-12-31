@@ -12,6 +12,7 @@ import SwiftUI
     private var check: Timer?
     private var visibleCheck: Timer?
     private var panel: NSPanel?
+    private var requestedFrame: CGRect?
     private var buttons: [AXUIElement] = []
     private var refreshPending = false
     var isRunning: Bool { observer != nil }
@@ -42,9 +43,18 @@ import SwiftUI
         disconnect()
         let id = process.processIdentifier
         var result: AXObserver?
-        guard AXObserverCreate(id, { _, _, _, _ in
+        guard AXObserverCreate(id, { _, _, notification, _ in
             // This observer is registered only on the main run loop.
-            MainActor.assumeIsolated { QuickAccess.shared.requestRefresh() }
+            MainActor.assumeIsolated {
+                let switcher = QuickAccess.shared
+                switcher.requestRefresh()
+                // AXCreated can arrive before the Dock publishes its buttons or selection.
+                if CFEqual(notification, kAXCreatedNotification as CFString) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                        if switcher.panel == nil, switcher.isRunning { switcher.requestRefresh() }
+                    }
+                }
+            }
         }, &result) == .success, let result else { return }
         let app = AXUIElementCreateApplication(id)
         AXUIElementSetMessagingTimeout(app, 0.08)
@@ -168,7 +178,9 @@ import SwiftUI
         guard let strip = switcher(), let primary = NSScreen.screens.first else { dismiss(); return }
         let frame = Self.panelFrame(for: strip.bounds, primaryTop: primary.frame.maxY)
         let theme = Store.shared.theme
-        if let panel, panel.frame == frame, buttons == strip.buttons,
+        // NSPanel can round the requested frame to display pixels. Keep the animation
+        // clock and selection spring alive on displays with fractional coordinates.
+        if let panel, requestedFrame == frame, buttons == strip.buttons,
            let host = panel.contentView as? NSHostingView<AppSwitcherView>, host.rootView.theme.id == theme.id {
             // Preserve the running scene when only the selected app changes.
             if host.rootView.selected != strip.selected { host.rootView.selected = strip.selected }
@@ -190,8 +202,9 @@ import SwiftUI
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
             p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 2)
             panel = p
-            // Recover if the Dock misses a destruction notification. Only runs while visible.
-            let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
+            // Avoid waiting for a delayed or coalesced AX notification during key repeat.
+            // Track the native selection at 30 Hz only while the switcher is open.
+            let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refresh() }
             }
             RunLoop.main.add(timer, forMode: .common)
@@ -202,12 +215,14 @@ import SwiftUI
         hosting.sizingOptions = []
         p.contentView = hosting
         p.setFrame(frame, display: true)
+        requestedFrame = frame
         p.orderFrontRegardless()
     }
 
     private func dismiss() {
         visibleCheck?.invalidate()
         visibleCheck = nil
+        requestedFrame = nil
         buttons.removeAll()
         panel?.orderOut(nil)
         panel?.close()
@@ -235,7 +250,7 @@ struct AppSwitcherView: View {
 
     private var focus: CGRect { entries[selected].frame }
     private var motion: Animation? {
-        reducedMotion || time != nil ? nil : .spring(duration: 0.22, bounce: 0.16)
+        reducedMotion || time != nil ? nil : .spring(duration: 0.18, bounce: 0.12)
     }
 
     var body: some View {
