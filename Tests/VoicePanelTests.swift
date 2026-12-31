@@ -1,10 +1,11 @@
 import AppKit
+import AVFoundation
 import SwiftUI
 
 /// Run with Tests/run.sh Tests/VoicePanelTests.swift [--render] in a logged-in macOS session.
 @main @MainActor enum VoicePanelTests {
     static func main() throws {
-        precondition(ProcessInfo.processInfo.environment["BEN_HOME"] != nil, "Use Tests/run.sh")
+        guard let home = ProcessInfo.processInfo.environment["BEN_HOME"] else { fatalError("Use Tests/run.sh") }
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.appearance = NSAppearance(named: .darkAqua)
         let store = Store.shared
@@ -41,7 +42,8 @@ import SwiftUI
         })
         host.sizingOptions = []
         panel.contentView = host
-        panel.setFrame(CGRect(origin: CGPoint(x: -4000, y: -4000), size: host.fittingSize), display: true)
+        let leftEdge = NSScreen.screens.map { $0.frame.minX }.min() ?? 0
+        panel.setFrame(CGRect(origin: CGPoint(x: leftEdge - 1000, y: 0), size: host.fittingSize), display: true)
         panel.orderBack(nil)
         defer { panel.orderOut(nil) }
 
@@ -99,5 +101,73 @@ import SwiftUI
         try expect(nil, "collapsed")
         precondition(host.bounds.height < shortSize.height)
         print("Passed live model and spoken-language changes, inline transcripts, full-text copy and collapse.")
+
+        store.config.language = .en
+        store.config.tinyASRModel = .en
+        queue.selected = latest
+        try expect(brief, "before-live")
+        let samples = try speech(in: URL(fileURLWithPath: home))
+        let voice = Voice.shared
+        let levels = voice.levels
+        do {
+            let (input, audio) = AsyncStream<[Float]>.makeStream()
+            let live = LiveTranscript(model: store.config.speechModel, input: input)
+            voice.live = live
+            voice.since = Date().addingTimeInterval(-2)
+            defer {
+                live.stop()
+                audio.finish()
+                voice.live = nil
+                voice.since = nil
+                voice.levels = levels
+            }
+
+            // The recording is still open. Only its current words should be selectable.
+            func waitForWord(_ word: String) {
+                for _ in 0..<200 {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                    precondition(live.failure == nil, "Live speech failed: \(String(describing: live.failure))")
+                    let text = live.text
+                    if text.localizedCaseInsensitiveContains(word), selectableText(host) == [text] {
+                        RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+                        if live.text == text { return }
+                    }
+                }
+                preconditionFailure("Missing live word \(word) in \(selectableText(host))")
+            }
+            let split = 2 * 16_000
+            audio.yield(Array(samples.prefix(split)))
+            waitForWord("weather")
+            let first = live.text
+            audio.yield(Array(samples.dropFirst(split)))
+            audio.yield(Array(repeating: 0, count: 16_000))
+            let step = samples.count / levels.count
+            voice.levels = levels.indices.map { i in
+                Double(samples[(i * step)..<((i + 1) * step)].map(abs).max() ?? 0)
+            }
+            waitForWord("park")
+            precondition(voice.on && live.text != first && live.text.localizedCaseInsensitiveContains("weather"))
+            try expect(live.text, "live")
+            precondition(TranscriptDetail.copy(selectableText(host)[0], to: pasteboard))
+            precondition(pasteboard.string(forType: .string) == live.text)
+        }
+        try expect(brief, "after-live")
+        print("Passed live recording text updates, full-text copy before stream finish and history restoration.")
+    }
+
+    private static func speech(in folder: URL) throws -> [Float] {
+        let url = folder.appendingPathComponent("simulated-recording.caf")
+        let say = Process()
+        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+        say.arguments = ["-v", "Samantha", "-o", url.path, "--data-format=LEI16@16000",
+                         "The weather is beautiful today and we are going to the park."]
+        try say.run()
+        say.waitUntilExit()
+        precondition(say.terminationStatus == 0)
+        let file = try AVAudioFile(forReading: url)
+        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
+        try file.read(into: buffer)
+        precondition(buffer.format.sampleRate == 16_000 && buffer.format.channelCount == 1)
+        return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
     }
 }
