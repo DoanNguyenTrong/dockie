@@ -47,6 +47,11 @@ struct City: Codable, Equatable { var name: String; var lat: Double; var lon: Do
 struct Workspace: Codable, Identifiable, Equatable {
     var id = UUID().uuidString
     var name: String
+    var defaultNameEN: String? = nil
+    var displayName: String {
+        get { tr(name, defaultNameEN ?? name) }
+        set { defaultNameEN = nil; name = newValue }
+    }
     var symbol: String
     var apps: [String]
     var folders: [String]
@@ -55,6 +60,7 @@ struct Workspace: Codable, Identifiable, Equatable {
 }
 
 struct Config: Codable {
+    var language = AppLanguage.vi
     var theme = ThemeID.ben
     var iconSize = 46.0
     var magnifyOn = true
@@ -108,12 +114,17 @@ struct Config: Codable {
     }()
     private static var file: URL { dir.appendingPathComponent("config.json") }
 
-    var config: Config { didSet { scheduleSave(); onChange?() } }
+    var config: Config { didSet {
+        if oldValue.language != config.language { AppLanguage.current = config.language }
+        scheduleSave()
+        onChange?()
+    } }
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var pending: DispatchWorkItem?
 
     init() {
         config = Self.load()
+        AppLanguage.current = config.language
         if config.workspaces.isEmpty { config.workspaces = Self.seed() }
         if !config.addedCapture { // bản đầu có hai tiện ích này: đặt sẵn vào không gian đang dùng
             let i = config.workspaces.firstIndex { $0.id == config.current } ?? 0
@@ -186,12 +197,12 @@ struct Config: Codable {
             [finder] + names.flatMap { ["/Applications/\($0).app", "/System/Applications/\($0).app", "/System/Applications/Utilities/\($0).app", "/System/Volumes/Preboot/Cryptexes/App/System/Applications/\($0).app"] }
                 .filter { FileManager.default.fileExists(atPath: $0) }
         }
-        var list = [Workspace(name: "Hằng ngày", symbol: "sun.max", apps: [finder] + d.apps.filter { $0 != finder },
+        var list = [Workspace(name: "Hằng ngày", defaultNameEN: "Everyday", symbol: "sun.max", apps: [finder] + d.apps.filter { $0 != finder },
                               folders: d.folders.isEmpty ? [downloads] : d.folders, widgets: [.music, .calendar, .clock, .weather])]
         let design = have(["Figma Beta", "Figma", "Spline", "Blender", "SF Symbols beta", "Google Chrome", "Preview"])
-        if design.count > 3 { list.append(Workspace(name: "Thiết kế", symbol: "paintbrush.pointed", apps: design, folders: [downloads], widgets: [.music, .focus, .clipboard, .clock])) }
+        if design.count > 3 { list.append(Workspace(name: "Thiết kế", defaultNameEN: "Design", symbol: "paintbrush.pointed", apps: design, folders: [downloads], widgets: [.music, .focus, .clipboard, .clock])) }
         let code = have(["Claude", "Xcode", "Visual Studio Code", "Terminal", "Google Chrome", "Notion"])
-        if code.count > 3 { list.append(Workspace(name: "Lập trình", symbol: "chevron.left.forwardslash.chevron.right", apps: code, folders: [downloads], widgets: [.music, .system, .focus, .clock])) }
+        if code.count > 3 { list.append(Workspace(name: "Lập trình", defaultNameEN: "Development", symbol: "chevron.left.forwardslash.chevron.right", apps: code, folders: [downloads], widgets: [.music, .system, .focus, .clock])) }
         return list
     }
 }
