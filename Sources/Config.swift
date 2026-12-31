@@ -6,23 +6,23 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .music: "Nhạc"; case .calendar: "Lịch"; case .clock: "Đồng hồ"; case .weather: "Thời tiết"
-        case .system: "Hệ thống"; case .focus: "Tập trung"; case .clipboard: "Bảng nhớ tạm"
-        case .voice: "Ghi âm"; case .capture: "Chụp và quay màn hình"; case .pet: "Thú nuôi"
+        case .music: tr("Nhạc", "Music"); case .calendar: tr("Lịch", "Calendar"); case .clock: tr("Đồng hồ", "Clock"); case .weather: tr("Thời tiết", "Weather")
+        case .system: tr("Hệ thống", "System"); case .focus: tr("Tập trung", "Focus"); case .clipboard: tr("Bảng nhớ tạm", "Clipboard")
+        case .voice: tr("Ghi âm", "Recordings"); case .capture: tr("Chụp và quay màn hình", "Screen Capture"); case .pet: tr("Thú nuôi", "Pets")
         }
     }
     var detail: String {
         switch self {
-        case .music: "Spotify, Apple Music, YouTube, SoundCloud, VLC… Có lời bài hát với Spotify và Apple Music"
-        case .calendar: "Sự kiện kế tiếp, lịch tháng kèm âm lịch"
-        case .clock: "Giờ hiện tại và giờ các thành phố khác"
-        case .weather: "Nhiệt độ, 12 giờ tới và 5 ngày tới"
-        case .system: "CPU, bộ nhớ, pin, ổ đĩa, mạng"
-        case .focus: "Hẹn giờ tập trung, thuyền trôi theo phiên"
-        case .clipboard: "20 đoạn chữ đã chép gần nhất"
-        case .voice: "Ghi micro hoặc tiếng của máy, nghe lại ngay trên dock"
-        case .pet: "Cho ăn, chơi bóng, vuốt ve bạn nhỏ trên dock"
-        case .capture: "Ảnh và video theo vùng, cửa sổ hoặc cả màn hình"
+        case .music: tr("Spotify, Apple Music, YouTube, SoundCloud, VLC… Có lời bài hát với Spotify và Apple Music", "Spotify, Apple Music, YouTube, SoundCloud, VLC… Lyrics for Spotify and Apple Music")
+        case .calendar: tr("Sự kiện kế tiếp, lịch tháng kèm âm lịch", "Next event, monthly calendar and lunar dates")
+        case .clock: tr("Giờ hiện tại và giờ các thành phố khác", "Local time and world clocks")
+        case .weather: tr("Nhiệt độ, 12 giờ tới và 5 ngày tới", "Temperature, 12-hour and 5-day forecasts")
+        case .system: tr("CPU, bộ nhớ, pin, ổ đĩa, mạng", "CPU, memory, battery, disk and network")
+        case .focus: tr("Hẹn giờ tập trung, thuyền trôi theo phiên", "Focus timer with a boat that tracks your session")
+        case .clipboard: tr("20 đoạn chữ đã chép gần nhất", "The last 20 text snippets you copied")
+        case .voice: tr("Ghi micro hoặc tiếng của máy, nghe lại ngay trên dock", "Record your microphone or Mac audio and play it back on the dock")
+        case .pet: tr("Cho ăn, chơi bóng, vuốt ve bạn nhỏ trên dock", "Feed, pet and play ball with your dock companions")
+        case .capture: tr("Ảnh và video theo vùng, cửa sổ hoặc cả màn hình", "Capture a region, a window or the entire screen")
         }
     }
     var symbol: String {
@@ -35,11 +35,11 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
 }
 
 enum HideMode: String, Codable, CaseIterable { case always, dodge, auto
-    var title: String { switch self { case .always: "Luôn hiện"; case .dodge: "Né cửa sổ"; case .auto: "Tự ẩn" } }
+    var title: String { switch self { case .always: tr("Luôn hiện", "Always visible"); case .dodge: tr("Né cửa sổ", "Dodge windows"); case .auto: tr("Tự ẩn", "Auto-hide") } }
     var detail: String { switch self {
-        case .always: "Dock ở yên trên màn hình, cửa sổ phóng to dừng lại phía trên dock."
-        case .dodge: "Dock lặn xuống khi có cửa sổ che chỗ của nó. Chạm mép dưới màn hình để gọi lên."
-        case .auto: "Dock chỉ nổi lên khi bạn chạm mép dưới màn hình." } }
+        case .always: tr("Dock ở yên trên màn hình, cửa sổ phóng to dừng lại phía trên dock.", "The dock stays visible. Maximized windows stop above it.")
+        case .dodge: tr("Dock lặn xuống khi có cửa sổ che chỗ của nó. Chạm mép dưới màn hình để gọi lên.", "The dock hides when a window overlaps it. Move the pointer to the bottom edge to bring it back.")
+        case .auto: tr("Dock chỉ nổi lên khi bạn chạm mép dưới màn hình.", "Move the pointer to the bottom of the screen to show the dock.") } }
 }
 
 struct City: Codable, Equatable { var name: String; var lat: Double; var lon: Double }

@@ -1,0 +1,6 @@
+"NSAppleEventsUsageDescription" = "Dockie reads and controls your media player and can empty the Trash when you ask.";
+"NSMicrophoneUsageDescription" = "Dockie uses the microphone for audio recordings and screen recordings with microphone audio.";
+"NSCalendarsFullAccessUsageDescription" = "Dockie shows your next calendar event on the dock.";
+"NSDownloadsFolderUsageDescription" = "Dockie shows the most recent files in this folder.";
+"NSDocumentsFolderUsageDescription" = "Dockie shows the most recent files in this folder.";
+"NSDesktopFolderUsageDescription" = "Dockie shows the most recent files in this folder.";

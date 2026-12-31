@@ -52,10 +52,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if store.config.shouldHideSystemDock { SystemDock.hide() } else { SystemDock.restore() }
         buildDocks(); buildMenuBar()
         var lastKey = key(), lastScreens = store.config.allScreens, lastWs = store.ws, lastLook = "\(store.config.theme) \(store.config.iconSize)"
+        var lastLanguage = store.config.language
         var lastDock = store.config.dockEnabled
         store.onChange = { [weak self] in
             DispatchQueue.main.async {
                 guard let self else { return }
+                if lastLanguage != store.config.language {
+                    lastLanguage = store.config.language
+                    self.recordingChanged()
+                    self.settings?.title = tr("Cài đặt Dockie", "Dockie Settings")
+                }
                 let enabled = store.config.dockEnabled
                 if enabled != lastDock || store.config.allScreens != lastScreens {
                     if enabled != lastDock {
@@ -164,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func recordingChanged() {
         let on = Capture.shared.on || Voice.shared.on
-        item?.button?.image = NSImage(systemSymbolName: on ? "record.circle.fill" : "dock.rectangle", accessibilityDescription: on ? "Dockie đang ghi" : "Dockie")
+        item?.button?.image = NSImage(systemSymbolName: on ? "record.circle.fill" : "dock.rectangle", accessibilityDescription: on ? tr("Dockie đang ghi", "Dockie is recording") : "Dockie")
         item?.button?.contentTintColor = on ? .systemRed : nil
     }
     func show(_ k: WidgetKind, key: Bool = false) {
@@ -234,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let t { nav.tab = t }
         if settings == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.title = "Cài đặt Dockie"; w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
+            w.title = tr("Cài đặt Dockie", "Dockie Settings"); w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
             w.isReleasedWhenClosed = false; w.delegate = self; w.center(); settings = w
         }
         Arranger.shared.editing = nav.tab == .widgets; NSApp.activate(); settings?.makeKeyAndOrderFront(nil); settings?.orderFrontRegardless(); docks.forEach { $0.sync() }
@@ -289,7 +295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let x = c.slot(id: "ws")!, p = CGPoint(x: x.x + 5, y: 30)
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("mở bảng", Popup.shared.isOpen)
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("bấm lần nữa để đóng", !Popup.shared.isOpen)
-        check("trình đơn ứng dụng", { let i = c.menu(c.slot(id: "a:" + a[3])).items; return i.contains { $0.submenu?.items.contains { $0.title == "Bỏ khỏi Dock" } == true } && !i.contains { $0.title.contains("Dockie") } }())
+        check("trình đơn ứng dụng", { let i = c.menu(c.slot(id: "a:" + a[3])).items; return i.contains { $0.submenu?.items.contains { $0.title == tr("Bỏ khỏi Dock", "Remove from Dock") } == true } && !i.contains { $0.title.contains("Dockie") } }())
         let me = AXUIElementCreateApplication(getpid()), cmd = { (t: String, k: String, sub: Bool, on: Bool) in AppMenu.Cmd(title: t, key: k, enabled: on, marked: false, sub: sub ? me : nil, el: me) }
         check("lọc lệnh hay dùng của app", AppMenu.quick([cmd("New Tab", "T", false, true), cmd("New Window", "N", false, true), cmd("New Note", "", false, false), cmd("", "", false, true), cmd("Open File…", "O", false, true), cmd("Open Recent", "", true, true), cmd("Close Tab", "W", false, true)]).map(\.title) == ["New Tab", "New Window", "Open Recent"])
         let w = s.config.current; HotKeys.onNumber?(1); check("đổi không gian", s.config.current != w); HotKeys.onNext?()
@@ -475,7 +481,7 @@ check("cho ăn thì dock chờ, ăn xong thì thôi", !p.busy)
         for q in PlayKind.menu { p.play(p.list[0].id, q); let w = watch(2400) { p.game == nil }; _ = watch(200); check("cả đàn chơi \(q.title)", w.ok && w.frames < 2000) }
         let id = p.list[2].id; p.release(id); check("trả về nhà", p.list.count == 2 && p.actor(id) == nil)
         var d = p.list[0]; for _ in 0..<500 { d.pass(3600, asleep: false) }; check("bỏ bê lâu vẫn sống", d.food >= 5 && d.joy >= 5 && d.rest >= 5)
-        p.hidden = true; check("ẩn thú", p.hit(CGPoint(x: a.x, y: a.ground + 12), st.k) == nil && c.petMenu(a).items.contains { $0.title == "Ẩn thú" } && p.mood[p.list[0].id] == "Đang ẩn")
+        p.hidden = true; check("ẩn thú", p.hit(CGPoint(x: a.x, y: a.ground + 12), st.k) == nil && c.petMenu(a).items.contains { $0.title == tr("Ẩn thú", "Hide Pets") } && p.mood[p.list[0].id] == .hidden)
         p.hidden = false; run(5); check("hiện lại", p.actors.allSatisfy { $0.placed && p.hit(CGPoint(x: $0.x, y: $0.ground + 12), st.k) != nil })
         Store.shared.saveNow(); let e = (try? Data(contentsOf: Store.dir.appendingPathComponent("config.json"))).flatMap { try? JSONDecoder().decode(Config.self, from: $0) }; check("lưu thú", e?.pets.map(\.name) == p.list.map(\.name))
     }
@@ -507,15 +513,15 @@ check("cho ăn thì dock chờ, ăn xong thì thôi", !p.busy)
 extension AppDelegate: NSMenuDelegate {
     func menuNeedsUpdate(_ m: NSMenu) {
         m.removeAllItems(); let s = Store.shared
-        if Capture.shared.on { m.act("Dừng quay màn hình", "stop.circle") { Capture.shared.stop() } }
-        if Voice.shared.on { m.act("Dừng ghi âm", "stop.circle") { Voice.shared.stop() } }
+        if Capture.shared.on { m.act(tr("Dừng quay màn hình", "Stop Screen Recording"), "stop.circle") { Capture.shared.stop() } }
+        if Voice.shared.on { m.act(tr("Dừng ghi âm", "Stop Audio Recording"), "stop.circle") { Voice.shared.stop() } }
         if m.items.count > 0 { m.addItem(.separator()) }
-        for w in s.config.workspaces { m.act(w.name, w.symbol) { s.config.current = w.id }.state = w.id == s.config.current ? .on : .off }
+        for w in s.config.workspaces { m.act(w.displayName, w.symbol) { s.config.current = w.id }.state = w.id == s.config.current ? .on : .off }
         m.addItem(.separator())
-        if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? "Hiện thú" : "Ẩn thú", Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
-        if Updater.shared.step == .ready { m.act("Cài bản \(Updater.shared.release?.version ?? "") và mở lại", "arrow.down.circle") { Updater.shared.install() } }
-        m.act("Cài đặt…", "gearshape") { self.openSettings() }.keyEquivalent = ","
-        m.act("Thoát Dockie", "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
+        if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show Pets") : tr("Ẩn thú", "Hide Pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
+        if Updater.shared.step == .ready { m.act(tr("Cài bản \(Updater.shared.release?.version ?? "") và mở lại", "Install \(Updater.shared.release?.version ?? "") and Relaunch"), "arrow.down.circle") { Updater.shared.install() } }
+        m.act(tr("Cài đặt…", "Settings…"), "gearshape") { self.openSettings() }.keyEquivalent = ","
+        m.act(tr("Thoát Dockie", "Quit Dockie"), "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
     }
 }
 

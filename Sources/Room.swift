@@ -3,7 +3,7 @@ import AppKit
 /// Cửa sổ dừng ở đâu khi dock luôn hiện.
 enum RoomMode: String, Codable, CaseIterable {
     case full, behind, snug, none
-    var title: String { switch self { case .full: "Trên cả cảnh và thú"; case .behind: "Giữa cảnh và thú"; case .snug: "Sát thanh dock"; case .none: "Không chừa" } }
+    var title: String { switch self { case .full: tr("Trên cả cảnh và thú", "Above the scene and pets"); case .behind: tr("Giữa cảnh và thú", "Between the scene and pets"); case .snug: tr("Sát thanh dock", "Just above the dock"); case .none: tr("Không chừa", "No extra space") } }
 }
 
 /// macOS chỉ chừa chỗ cho Dock của chính nó, nên cửa sổ phóng to sẽ chạy xuống dưới Dockie.

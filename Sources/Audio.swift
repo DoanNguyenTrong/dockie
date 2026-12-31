@@ -91,8 +91,8 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
             let s = AVCaptureSession(), i = try AVCaptureDeviceInput(device: mic), o = AVCaptureAudioDataOutput()
             guard s.canAddInput(i), s.canAddOutput(o) else { throw CocoaError(.featureUnsupported) }
             s.addInput(i); s.addOutput(o); o.setSampleBufferDelegate(self, queue: q); session = s; micIn = input(1)
-            watch = [NotificationCenter.default.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: mic, queue: .main) { [weak self] _ in self?.onBreak?("Micro bị rút ra nên bản ghi đã dừng.") },
-                     NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: s, queue: .main) { [weak self] _ in self?.onBreak?("Micro ngừng hoạt động nên bản ghi đã dừng.") }]
+            watch = [NotificationCenter.default.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: mic, queue: .main) { [weak self] _ in self?.onBreak?(tr("Micro bị rút ra nên bản ghi đã dừng.", "Recording stopped because the microphone was disconnected.")) },
+                     NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: s, queue: .main) { [weak self] _ in self?.onBreak?(tr("Micro ngừng hoạt động nên bản ghi đã dừng.", "Recording stopped because the microphone stopped working.")) }]
         }
         if system { sysIn = input(2) }
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
@@ -138,7 +138,7 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         if !begun { writer.startSession(atSourceTime: b.presentationTimeStamp); begun = true }
         if i.isReadyForMoreMediaData { i.append(b) }
     }
-    func stream(_ s: SCStream, didStopWithError e: Error) { DispatchQueue.main.async { self.onBreak?("macOS đã dừng thu tiếng của máy.") } }
+    func stream(_ s: SCStream, didStopWithError e: Error) { DispatchQueue.main.async { self.onBreak?(tr("macOS đã dừng thu tiếng của máy.", "macOS stopped system audio capture.")) } }
 }
 
 enum Mixer {
@@ -174,16 +174,16 @@ struct SourcePickers: View {
     var body: some View {
         let io = AudioIO.shared
         VStack(alignment: .leading, spacing: 9) {
-            line("Đầu vào", "mic", Binding(get: { !mic ? "-" : io.inputs.contains { $0.id == st.config.micID } ? st.config.micID : "" }, set: { mic = $0 != "-"; if $0 != "-" { st.config.micID = $0 } })) {
-                Text("Không ghi").tag("-"); Divider()
-                Text(io.defaultInput.isEmpty ? "Mặc định" : "Mặc định (\(io.defaultInput))").tag("")
+            line(tr("Đầu vào", "Input"), "mic", Binding(get: { !mic ? "-" : io.inputs.contains { $0.id == st.config.micID } ? st.config.micID : "" }, set: { mic = $0 != "-"; if $0 != "-" { st.config.micID = $0 } })) {
+                Text(tr("Không ghi", "Off")).tag("-"); Divider()
+                Text(io.defaultInput.isEmpty ? tr("Mặc định", "Default") : tr("Mặc định (\(io.defaultInput))", "Default (\(io.defaultInput))")).tag("")
                 ForEach(io.inputs) { Text($0.name).tag($0.id) }
             }
-            line("Đầu ra", "speaker.wave.2", Binding(get: { system ? io.output : "-" }, set: { system = $0 != "-"; if $0 != "-" { io.use($0) } })) {
-                Text("Không ghi").tag("-"); Divider()
+            line(tr("Đầu ra", "Output"), "speaker.wave.2", Binding(get: { system ? io.output : "-" }, set: { system = $0 != "-"; if $0 != "-" { io.use($0) } })) {
+                Text(tr("Không ghi", "Off")).tag("-"); Divider()
                 ForEach(io.outputs) { Text($0.name).tag($0.id) }
             }
-            if system { Text("Ghi tiếng đang phát trong máy. Chọn loa khác thì macOS cũng phát ra loa đó.").font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+            if system { Text(tr("Ghi tiếng đang phát trong máy. Chọn loa khác thì macOS cũng phát ra loa đó.", "Records the sound playing on your Mac. Changing the output also switches the system speakers.")).font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
         }.font(.system(size: 13)).onAppear { io.reload() }
     }
     private func line<C: View>(_ t: String, _ icon: String, _ b: Binding<String>, @ViewBuilder _ c: () -> C) -> some View {
@@ -228,7 +228,7 @@ struct SourcePickers: View {
         guard let raw = Bundle.main.url(forResource: "nhap-ghi-am", withExtension: "shortcut") else { return }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dockie-phim-tat"), out = dir.appendingPathComponent(Self.name + ".shortcut")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); try? FileManager.default.removeItem(at: out)
-        guard await Self.tool(["sign", "-i", raw.path, "-o", out.path]).0 == 0 else { note = "Không tạo được phím tắt. Máy cần đăng nhập iCloud để ký phím tắt."; return }
+        guard await Self.tool(["sign", "-i", raw.path, "-o", out.path]).0 == 0 else { note = tr("Không tạo được phím tắt. Máy cần đăng nhập iCloud để ký phím tắt.", "Couldn’t sign the shortcut. Sign in to iCloud and try again."); return }
         NSWorkspace.shared.open(out); timer?.invalidate()
         let end = Date().addingTimeInterval(180)
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] t in
@@ -250,15 +250,15 @@ struct MemosRow: View {
     var body: some View {
         let m = Memos.shared
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text("Lưu vào Voice Memos"); Spacer(); Toggle("", isOn: $st.config.voiceMemos).labelsHidden().toggleStyle(.switch).tint(Color(hex: 0x34B45A)).controlSize(.mini).accessibilityLabel("Lưu vào Voice Memos") }
+            HStack { Text(tr("Lưu vào Voice Memos", "Save to Voice Memos")); Spacer(); Toggle("", isOn: $st.config.voiceMemos).labelsHidden().toggleStyle(.switch).tint(Color(hex: 0x34B45A)).controlSize(.mini).accessibilityLabel(tr("Lưu vào Voice Memos", "Save to Voice Memos")) }
             if st.config.voiceMemos {
                 if !m.note.isEmpty { Text(m.note).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
                 if m.ready {
-                    if st.config.voiceSystem { Text("Voice Memos chỉ ghi được micro. Có tiếng máy thì bản ghi nằm trong thư mục Nhạc.").foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
-                    Button("Mở Voice Memos") { m.openApp() }
+                    if st.config.voiceSystem { Text(tr("Voice Memos chỉ ghi được micro. Có tiếng máy thì bản ghi nằm trong thư mục Nhạc.", "Voice Memos only records the microphone. Recordings with system audio go to the Music folder.")).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                    Button(tr("Mở Voice Memos", "Open Voice Memos")) { m.openApp() }
                 } else {
-                    if m.note.isEmpty { Text("Cần thêm một phím tắt, chỉ làm một lần. Bấm nút dưới rồi bấm Add Shortcut (Thêm phím tắt) trong hộp thoại hiện ra.").foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
-                    Button("Thêm phím tắt") { Task { await m.install() } }
+                    if m.note.isEmpty { Text(tr("Cần thêm một phím tắt, chỉ làm một lần. Bấm nút dưới rồi bấm Add Shortcut (Thêm phím tắt) trong hộp thoại hiện ra.", "Add the shortcut once to use Voice Memos. Click below, then choose Add Shortcut when prompted.")).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                    Button(tr("Thêm phím tắt", "Add Shortcut")) { Task { await m.install() } }
                 }
             }
         }.font(.system(size: 13)).task { await m.check() }

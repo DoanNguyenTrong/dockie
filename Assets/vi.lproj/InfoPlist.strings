@@ -1,0 +1,6 @@
+"NSAppleEventsUsageDescription" = "Dockie cần quyền này để xem bài đang phát, điều khiển trình phát và dọn Thùng rác.";
+"NSMicrophoneUsageDescription" = "Dockie dùng micro khi bạn bấm ghi âm hoặc quay video kèm micro.";
+"NSCalendarsFullAccessUsageDescription" = "Dockie hiện sự kiện kế tiếp của bạn trên dock.";
+"NSDownloadsFolderUsageDescription" = "Dockie hiện các tệp mới nhất trong thư mục này.";
+"NSDocumentsFolderUsageDescription" = "Dockie hiện các tệp mới nhất trong thư mục này.";
+"NSDesktopFolderUsageDescription" = "Dockie hiện các tệp mới nhất trong thư mục này.";

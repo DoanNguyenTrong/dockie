@@ -50,7 +50,7 @@ import SwiftUI
         var q = URLRequest(url: Self.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20); q.setValue("Dockie", forHTTPHeaderField: "User-Agent")
         guard let (d, _) = try? await URLSession.shared.data(for: q), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let tag = o["tag_name"] as? String,
               let page = (o["html_url"] as? String).flatMap(URL.init), let zip = (o["assets"] as? [[String: Any]] ?? []).compactMap({ ($0["browser_download_url"] as? String).flatMap(URL.init) }).first(where: { $0.pathExtension == "zip" })
-        else { step = .failed("Chưa hỏi được GitHub. Dockie sẽ thử lại sau."); return }
+        else { step = .failed(tr("Chưa hỏi được GitHub. Dockie sẽ thử lại sau.", "Couldn’t reach GitHub. Dockie will try again later.")); return }
         let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         guard Self.newer(v, than: Self.current) else { step = .latest; return }
         release = Release(version: v, zip: zip, page: page); step = .found
@@ -66,7 +66,7 @@ import SwiftUI
             let box = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: here, create: true)
             let app = try await Task.detached { try Self.open(tmp, in: box, version: r.version) }.value
             fresh = app; step = .ready
-        } catch { step = .failed((error as? Refused)?.why ?? "Tải bản \(r.version) chưa xong. Dockie sẽ thử lại sau.") }
+        } catch { step = .failed((error as? Refused)?.why ?? tr("Tải bản \(r.version) chưa xong. Dockie sẽ thử lại sau.", "Download of version \(r.version) failed. Dockie will try again later.")) }
     }
     private struct Refused: Error { var why: String }
     private static func open(_ zip: URL, in box: URL, version: String) throws -> URL {
@@ -75,13 +75,13 @@ import SwiftUI
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); p.arguments = ["-x", "-k", zip.path, box.path]
             try p.run(); p.waitUntilExit()
             let app = box.appendingPathComponent("Dockie.app")
-            guard p.terminationStatus == 0, let b = Bundle(url: app) else { throw Refused(why: "Tệp tải về bị hỏng. Dockie sẽ thử lại sau.") }
+            guard p.terminationStatus == 0, let b = Bundle(url: app) else { throw Refused(why: tr("Tệp tải về bị hỏng. Dockie sẽ thử lại sau.", "The download was damaged. Dockie will try again later.")) }
             var code: SecStaticCode?
             guard let rule, SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
                   SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode), rule) == errSecSuccess
-            else { throw Refused(why: "Bản tải về không đúng chữ ký của Dockie nên đã bị bỏ.") }
+            else { throw Refused(why: tr("Bản tải về không đúng chữ ký của Dockie nên đã bị bỏ.", "The signature didn’t match Dockie. The download was discarded.")) }
             // Số bản nằm trong phần đã ký, nên không thể đưa bản cũ ra giả làm bản mới.
-            guard b.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version, newer(version, than: current) else { throw Refused(why: "Số bản trong tệp tải về không khớp nên đã bị bỏ.") }
+            guard b.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version, newer(version, than: current) else { throw Refused(why: tr("Số bản trong tệp tải về không khớp nên đã bị bỏ.", "The version didn’t match. The download was discarded.")) }
             return app
         } catch { try? FileManager.default.removeItem(at: box); throw error }
     }
@@ -94,7 +94,7 @@ import SwiftUI
             _ = try FileManager.default.replaceItemAt(Bundle.main.bundleURL, withItemAt: fresh)
             try? FileManager.default.removeItem(at: fresh.deletingLastPathComponent())
             AppDelegate.shared.relaunch()
-        } catch { step = .failed("macOS không cho thay app. Bạn tải bản mới từ trang GitHub rồi chép đè giúp.") }
+        } catch { step = .failed(tr("macOS không cho thay app. Bạn tải bản mới từ trang GitHub rồi chép đè giúp.", "macOS blocked the update. Download the new version from GitHub and replace the app manually.")) }
     }
 }
 
@@ -102,27 +102,27 @@ struct UpdateSection: View {
     @Bindable var s = Store.shared
     var u = Updater.shared
     var body: some View {
-        Section("Cập nhật") {
-            Toggle(isOn: $s.config.autoUpdate) { Text("Tự động cập nhật"); Text(u.canInstall ? "Tải bản mới từ GitHub và cài khi bạn rời máy vài phút. Dock tắt rồi mở lại trong giây lát." : "Báo khi có bản mới. Bản đang dùng không tự cài được, bạn tải về rồi chép đè.") }
+        Section(tr("Cập nhật", "Updates")) {
+            Toggle(isOn: $s.config.autoUpdate) { Text(tr("Tự động cập nhật", "Automatic updates")); Text(u.canInstall ? tr("Tải bản mới từ GitHub và cài khi bạn rời máy vài phút. Dock tắt rồi mở lại trong giây lát.", "Download updates from GitHub and install when your Mac is idle. Dockie will restart briefly.") : tr("Báo khi có bản mới. Bản đang dùng không tự cài được, bạn tải về rồi chép đè.", "Notify me when updates are available. This build requires manual installation.")) }
             LabeledContent {
                 switch u.step {
                 case .checking, .loading: ProgressView().controlSize(.small)
-                case .found where u.canInstall: Button("Tải và cài") { Task { await u.load(); u.install() } }
-                case .found: Button("Mở trang tải") { u.release.map { _ = NSWorkspace.shared.open($0.page) } }
-                case .ready: Button("Cài ngay") { u.install() }
-                default: Button("Kiểm tra ngay") { Task { await u.check() } }
+                case .found where u.canInstall: Button(tr("Tải và cài", "Download and Install")) { Task { await u.load(); u.install() } }
+                case .found: Button(tr("Mở trang tải", "Open Downloads")) { u.release.map { _ = NSWorkspace.shared.open($0.page) } }
+                case .ready: Button(tr("Cài ngay", "Install Now")) { u.install() }
+                default: Button(tr("Kiểm tra ngay", "Check Now")) { Task { await u.check() } }
                 }
-            } label: { Text("Phiên bản \(Updater.current)"); if let t = note { Text(t) } }
+            } label: { Text(tr("Phiên bản \(Updater.current)", "Version \(Updater.current)")); if let t = note { Text(t) } }
         }
     }
     private var note: String? {
         switch u.step {
         case .idle: nil
-        case .checking: "Đang hỏi GitHub"
-        case .latest: "Bạn đang dùng bản mới nhất"
-        case .found: "Đã có bản \(u.release?.version ?? "")"
-        case .loading: "Đang tải bản \(u.release?.version ?? "")"
-        case .ready: "Bản \(u.release?.version ?? "") đã tải xong"
+        case .checking: tr("Đang hỏi GitHub", "Checking GitHub…")
+        case .latest: tr("Bạn đang dùng bản mới nhất", "You’re up to date")
+        case .found: tr("Đã có bản \(u.release?.version ?? "")", "Version \(u.release?.version ?? "") is available")
+        case .loading: tr("Đang tải bản \(u.release?.version ?? "")", "Downloading version \(u.release?.version ?? "")")
+        case .ready: tr("Bản \(u.release?.version ?? "") đã tải xong", "Version \(u.release?.version ?? "") is ready")
         case .failed(let t): t
         }
     }
@@ -134,11 +134,11 @@ struct LoginToggle: View {
     @State private var failed = false
     var body: some View {
         Toggle(isOn: Binding(get: { st == .enabled || st == .requiresApproval }, set: { failed = !SystemDock.setLogin($0); st = SystemDock.loginStatus })) {
-            Text("Mở Dockie cùng máy"); Text("Dockie tự mở mỗi khi bạn đăng nhập vào máy.")
+            Text(tr("Mở Dockie cùng máy", "Open Dockie at login")); Text(tr("Dockie tự mở mỗi khi bạn đăng nhập vào máy.", "Start Dockie whenever you sign in to your Mac."))
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in st = SystemDock.loginStatus }
         if st == .requiresApproval || failed {
-            HStack { Text(failed ? "macOS chưa nhận. Bạn thêm Dockie trong mục Login Items giúp." : "macOS đang chờ bạn cho phép trong mục Login Items.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở Login Items") { SystemDock.openLoginItems() } }
+            HStack { Text(failed ? tr("macOS chưa nhận. Bạn thêm Dockie trong mục Login Items giúp.", "Add Dockie manually in Login Items.") : tr("macOS đang chờ bạn cho phép trong mục Login Items.", "Allow Dockie to open in Login Items.")).font(.callout).foregroundStyle(.secondary); Spacer(); Button(tr("Mở Login Items", "Open Login Items")) { SystemDock.openLoginItems() } }
         }
     }
 }
