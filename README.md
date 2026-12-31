@@ -2,7 +2,7 @@
 
 [English setup guide](docs/GETTING-STARTED.md) · [Kế hoạch triển khai](docs/PLAN.md)
 
-Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có thể dùng chung giao diện động cho thanh dock và trình chuyển ứng dụng ⌘Tab của macOS.
+Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có thể chọn giao diện động riêng cho thanh dock và bảng chuyển ứng dụng ⌘Tab của macOS.
 
 **[Tự dựng Dockie](#tự-dựng)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
@@ -17,8 +17,9 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 
 ## Bắt đầu
 
-- **Ngôn ngữ** — Chọn Tiếng Việt hoặc English ở màn hình chào hoặc **Cài đặt → Chung**.
-- **Trình chuyển ứng dụng** — Bật trong **Cài đặt → Giao diện** rồi cấp quyền **Trợ năng** cho Dockie. Bảng ⌘Tab dùng giao diện đã chọn, kể cả khi tắt dock. Các biểu tượng và số thông báo nằm trên một hàng. Chỉ ứng dụng đang chọn hiện tên bên dưới. Bật **Phóng to khi rê chuột** để phóng to biểu tượng đang chọn. Các cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
+- **Chung** đứng đầu thanh bên trong **Cài đặt**. Tại đây bạn có thể chọn Tiếng Việt hoặc English, chỉnh cách ẩn hiện dock, thay Dock của macOS, quản lý việc mở cùng máy và kiểm tra cập nhật. Bạn cũng có thể chọn ngôn ngữ ở màn hình chào.
+- **Giao diện** có hai trang **Dock** và **Trình chuyển ứng dụng**. Mỗi trang có công tắc riêng và cho bạn chọn chủ đề, cỡ biểu tượng, mức phóng to, cách hiện tên ứng dụng và con thuyền ở cảnh Bến sông. Rê chuột qua các biểu tượng trong khung xem trước để thử.
+- **Trình chuyển ứng dụng** mặc định tắt. Bật tính năng này và cấp quyền **Trợ năng** cho Dockie để dùng giao diện đã chọn cho ⌘Tab, kể cả khi tắt dock. Các biểu tượng nằm trên một hàng. Bạn có thể hiện tên ứng dụng đang chọn bên dưới, phóng to biểu tượng đó và bật số thông báo riêng cho bảng ⌘Tab. Các cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
 
   macOS vẫn sắp xếp ứng dụng, xử lý phím tắt và nhận các cú bấm chuột. Nếu chưa có quyền Trợ năng hoặc Dockie không nhận diện được đầy đủ các ứng dụng, bảng ⌘Tab mặc định vẫn hiện. Dockie có mặt trong bảng này khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
 
@@ -57,7 +58,7 @@ App không có tài khoản, không quảng cáo, không thu thập dữ liệu 
 
 - Thời tiết: gửi toạ độ thành phố bạn chọn, hoặc tên thành phố bạn tìm, tới [Open-Meteo](https://open-meteo.com).
 - Nhạc: tải ảnh bìa. Bài phát trên YouTube, SoundCloud thì hỏi đúng trang đó tên kênh và ảnh bìa. Khi tìm lời thì gửi tên bài, ca sĩ, album tới [LRCLIB](https://lrclib.net). Địa chỉ các tab khác không được lưu hay gửi đi đâu.
-- Cập nhật: hỏi GitHub xem có bản mới không và tải bản mới về. Không gửi gì về bạn hay máy của bạn. Tắt được trong Cài đặt, mục Chung.
+- Dockie kiểm tra các [bản phát hành ổn định trên GitHub](https://github.com/DoanNguyenTrong/dockie/releases). Vào **Cài đặt → Chung → Cập nhật** để kiểm tra ngay hoặc tắt cập nhật tự động. Trước khi cài, Dockie đối chiếu chữ ký, mã định danh ứng dụng và phiên bản.
 
 ## Gỡ app
 
@@ -83,7 +84,7 @@ killall Dock
 
 ## Tự dựng
 
-Cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).
+Dockie chưa có bản phát hành ổn định trên GitHub. Để tự dựng, bạn cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).
 
 Từ thư mục gốc của dự án, chạy `./build.sh` để tạo `build/Dockie.app`, rồi chạy `open build/Dockie.app` để mở ứng dụng. Dùng `./build.sh install` để dựng và cài vào `/Applications`. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
 

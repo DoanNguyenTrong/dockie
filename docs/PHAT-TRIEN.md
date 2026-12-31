@@ -17,7 +17,11 @@ Khi đang sửa, dùng `FAST="-Onone -j8" ./build.sh` để dựng nhanh vào c�
 
 `Sources/Language.swift` quản lý ngôn ngữ giao diện. Đặt chuỗi trong `tr("Tiếng Việt", "English")` ở lúc hiển thị để tránh giữ bản dịch cũ trong bộ nhớ đệm. macOS chọn ngôn ngữ hộp thoại cấp quyền theo hệ thống từ `Assets/*.lproj`.
 
-Trong **Cài đặt → Giao diện**, hai tuỳ chọn **Dock** và **Trình chuyển ứng dụng** hoạt động độc lập. Khi bật **Trình chuyển ứng dụng**, Dockie vẽ toàn bộ bảng ⌘Tab theo giao diện của dock. Biểu tượng ứng dụng và số thông báo nằm trên một hàng. Chỉ ứng dụng đang chọn hiện tên bên dưới. Biểu tượng này phóng to theo tuỳ chọn của dock. Cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
+**Chung** đứng đầu thanh bên trong Cài đặt, gồm ngôn ngữ, cách hoạt động của dock, mở cùng máy và cập nhật. Nhóm **Giao diện** có hai trang **Dock** và **Trình chuyển ứng dụng**. Mỗi trang có công tắc riêng cùng tuỳ chọn chủ đề, cỡ biểu tượng, mức phóng to, tên ứng dụng và con thuyền ở cảnh Bến sông. Trang **Trình chuyển ứng dụng** còn có công tắc riêng cho số thông báo.
+
+`Config.switcher` lưu giao diện bảng ⌘Tab. Khi đọc cấu hình cũ lần đầu, `Store` lấy chủ đề, tuỳ chọn con thuyền và mức phóng to từ dock theo giới hạn của bảng cũ. Từ đó hai trang lưu độc lập. Chạy `Tests/run.sh Tests/AppearanceTests.swift` để kiểm tra chuyển đổi cấu hình.
+
+`Sources/QuickAccess.swift` giữ các biểu tượng trên một hàng theo vị trí bấm của macOS. Cỡ 56–128 pt là giới hạn cho biểu tượng đang chọn. Khi bật phóng to, các biểu tượng còn lại nhỏ hơn. Nếu hiện tên, chỉ tên ứng dụng đang chọn nằm dưới biểu tượng đó. `Sources/SwitcherScene.swift` vẽ cảnh động riêng kể cả khi dock tắt và tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
 
 Dockie dùng quyền Trợ năng để đọc tên ứng dụng, vị trí các nút và lựa chọn hiện tại, không cần quyền Ghi màn hình. Nếu thiếu quyền hoặc không khớp được đầy đủ các ứng dụng, Dockie giữ nguyên bảng mặc định. macOS vẫn sắp xếp ứng dụng, xử lý phím tắt và nhận các cú bấm chuột.
 
@@ -95,7 +99,7 @@ Tệp chạy tên `Dockie`, thư mục cài đặt là `~/Library/Application Su
 Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên dock để đổi chỗ, kéo ra ngoài để bỏ. Cỡ từ 1×1 tới 4×1, lưu theo từng không gian (`Workspace.spans`). Cách bày từng cỡ ở `Sources/Tiles.swift`, kéo thả và bảng chọn ở `Sources/Arrange.swift`. Xem mọi cỡ: `Dockie --tile-sheet out.png caurong`.
 
 ## Ẩn hiện và kiểm tra
-- Dock bị giữ hiện khi: đang mở bảng, trình đơn, kéo thả, Mission Control, màn chào, hoặc Cài đặt đang ở phía trước tại mục Giao diện hay Tiện ích. Các mục Cài đặt khác không giữ dock.
+- Dock vẫn hiện khi đang mở bảng, trình đơn, kéo thả, Mission Control, màn chào hoặc khi Cài đặt ở phía trước tại trang **Giao diện → Dock** hay **Tiện ích**. Các trang Cài đặt khác không giữ dock.
 - Tiến trình canh trả Dock macOS nếu app bị tắt đột ngột. `dock-chu.txt` ghi app nào đang nhận việc, `dock.lock` để hai bên không sửa Dock cùng lúc.
 - `BEN_SELFTEST=1` chạy 86 bài tự kiểm tra, `BEN_SELFTEST=thu` chạy 32 bài về thú; chạy cùng lúc được (in `OK`/`HONG`, xong in `HET`). `BEN_SOAK=1` đổi dồn theme, cỡ, không gian và in bộ nhớ. `BEN_FPS=1` in nhịp vẽ, CPU, khung trễ. Luôn chạy kèm `BEN_HOME` tạm và `BEN_MOUSE=none`.
 
@@ -117,4 +121,17 @@ Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên 
 
 ## Tự cập nhật
 
-`Sources/Update.swift` hỏi bản phát hành mới nhất trên GitHub, tải tệp zip, kiểm chữ ký theo đúng chứng chỉ của bản đang chạy rồi thay app. Bản tự dựng chỉ báo có bản mới, không tự cài. Thử với nguồn giả: `BEN_FEED`, `BEN_UPDATE=xem|cai`, `BEN_IDLE`.
+`Sources/Update.swift` kiểm tra các bản phát hành công khai, ổn định của [DoanNguyenTrong/dockie](https://github.com/DoanNguyenTrong/dockie/releases). Kho này chưa có bản phát hành ổn định. Có thể kiểm tra ngay hoặc tắt kiểm tra tự động trong **Cài đặt → Chung → Cập nhật**. Chạy `Tests/run.sh Tests/UpdaterTests.swift` để thử với dữ liệu giả.
+
+Trước khi cài, Dockie đối chiếu chữ ký với bản đang chạy, kiểm tra mã định danh `app.dockie.mac` và yêu cầu `CFBundleShortVersionString` trùng với phiên bản công bố và mới hơn bản hiện tại. Bản ký tạm (ad hoc) chỉ báo khi có bản mới để người dùng tự cài. Dockie đợi ghi âm, quay màn hình và chép lời hoàn tất. Nếu có kết quả chỉ lưu trong bộ nhớ, hãy sao chép rồi xoá kết quả trước khi cài.
+
+### Đóng gói bản cập nhật
+
+Đặt phiên bản trong `build.sh` theo dạng `X.Y` hoặc `X.Y.Z`. Gói cập nhật cần bản dựng ký bằng chứng chỉ. Dùng biến `SIGN_ID` để chọn cùng danh tính ký với bản đã phân phối. Từ thư mục gốc của dự án, chạy
+
+```sh
+./build.sh
+./tools/package-update.sh
+```
+
+Lệnh thứ hai đóng gói `build/Dockie.app` đã dựng thành `build/Dockie-<phiên bản>.zip`, giải nén thử và kiểm tra lại chữ ký, tệp thực thi cùng `Info.plist`. Việc phát hành trên GitHub thực hiện thủ công. Dùng thẻ `vX.Y` hoặc `vX.Y.Z` và đính kèm tệp `Dockie-X.Y.zip` hoặc `Dockie-X.Y.Z.zip` tương ứng. Trình cập nhật bỏ qua bản nháp và bản thử nghiệm.

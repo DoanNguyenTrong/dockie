@@ -1,13 +1,16 @@
 # Nhật ký cập nhật
 
-## Dockie trên nhánh dev
+## Dockie 1.2 trên nhánh dev (chưa phát hành)
 
 - Đổi tên ứng dụng thành Dockie, giữ cấu hình cũ và hỗ trợ chọn tiếng Việt hoặc tiếng Anh ngay trong Cài đặt.
-- Bật riêng dock và **Trình chuyển ứng dụng** trong mục Giao diện. Toàn bộ bảng ⌘Tab dùng chung giao diện động với dock, hiển thị một hàng biểu tượng kèm số thông báo và tên ứng dụng đang chọn bên dưới. Dockie tôn trọng tuỳ chọn phóng to và Giảm chuyển động.
+- Đưa **Chung** lên đầu thanh bên trong Cài đặt. Mục này tập hợp các tuỳ chọn về cách hoạt động của dock, mở cùng máy và cập nhật.
+- Tách nhóm **Giao diện** thành hai trang **Dock** và **Trình chuyển ứng dụng**. Mỗi trang có khung xem trước và tuỳ chọn riêng để bật tính năng, chọn chủ đề, cỡ biểu tượng, mức phóng to, cách hiện tên ứng dụng và con thuyền ở cảnh Bến sông.
+- Bảng ⌘Tab giữ một hàng biểu tượng, có thể hiện số thông báo và tên ứng dụng đang chọn bên dưới. Các cảnh động tuân theo tuỳ chọn Giảm chuyển động của macOS.
 - Giao diện ⌘Tab cần quyền Trợ năng. macOS vẫn xử lý phím tắt, thao tác bấm chuột và thứ tự ứng dụng. Dockie xuất hiện trong bảng này khi bạn mở Cài đặt hoặc màn hình chào.
 - Chuyển ghi âm thành văn bản ngay trên Mac với Telegram TinyASR đi kèm hoặc Apple Speech. Chọn ngôn ngữ nói, xem và sao chép lời ngay khi đang ghi. Dockie lưu bản chép lời hoàn chỉnh sau khi dừng.
 - Thêm tuỳ chọn **Tự nhận diện** ngôn ngữ nói bằng TinyLID ngay trên máy.
 - Tắt **Lưu âm thanh** để chỉ lấy văn bản hoặc bấm **Bỏ âm thanh** trong lúc ghi bằng Dockie để dừng và xoá tệp đang ghi.
+- Kiểm tra bản phát hành ổn định từ [DoanNguyenTrong/dockie](https://github.com/DoanNguyenTrong/dockie/releases). Dockie đối chiếu chữ ký, mã định danh ứng dụng và phiên bản trước khi cài.
 
 ## 1.1 (31/12/2026)
 

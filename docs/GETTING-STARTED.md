@@ -1,6 +1,6 @@
 # Dockie for macOS
 
-Dockie lets you use the same live theme for the dock and the macOS app switcher. You can always open **Settings** from the Dockie menu bar icon, even when both features are off.
+Choose a live theme for the dock and another for the macOS app switcher, or use the same one for both. You can always open **Settings** from the Dockie menu bar icon, even when both features are off.
 
 ## Build and launch
 
@@ -17,22 +17,34 @@ The first build fetches the [pinned TinyASR source and models](https://github.co
 
 To install the app at `/Applications/Dockie.app`, run `./build.sh install`. This replaces a previous Dockie installation. Quit Dock Studio before launching Dockie. On first launch Dockie copies an existing `~/Library/Application Support/Ben/config.json` to `~/Library/Application Support/Dockie/config.json` if needed. Older recordings and screenshots stay in their original folders. The app has a new bundle identifier, so macOS may ask for permissions again.
 
-## Choose a language
+## General settings
 
 Choose **English** in the welcome window or in **Cài đặt → Chung → Ngôn ngữ**. Dockie starts in Vietnamese. The choice updates the interface immediately and persists across launches. macOS controls the language of system permission dialogs. The spoken language for recognition is separate.
 
+**General** is first in the Settings sidebar. It also controls opening at login, replacing the macOS Dock, dock visibility, window spacing and updates.
+
 ## Customize the dock and app switcher
 
-In **Settings → Appearance**, choose a theme and turn either feature on or off independently.
+The **Appearance** group in the Settings sidebar has two pages. Each has its own on/off switch, theme, icon size, magnification and app name settings. With the Riverbank theme, you can also show or hide the boat on each page. Move the pointer over the preview icons to try your settings.
 
 - **Dock** starts on. If Dockie was replacing the macOS Dock, turning this off restores it. Turning it back on reapplies your replacement preference.
-- **App Switcher** starts off. Turn it on to apply your theme to the full Command+Tab panel, even when the dock is off.
+- **App Switcher** starts off. Turn it on to style the full Command+Tab panel, even when the dock is off. Its notification badges are independent of the dock’s badges.
 
 Enable Dockie in **System Settings → Privacy & Security → Accessibility** so it can read the app names, button positions and current selection. The switcher needs no Screen Recording access. If you leave Accessibility off or Dockie can’t match the apps in the switcher, the standard macOS panel stays visible.
 
-Hold Command and press Tab to switch apps as usual. macOS keeps control of app order, keyboard shortcuts and clicks. Dockie shows a single row of app icons with notification badges. Only the selected app’s name appears below the row. The selected icon grows if **Magnify on hover** is on. Animated themes follow the macOS **Reduce Motion** setting.
+Hold Command and press Tab to switch apps as usual. macOS keeps control of app order, keyboard shortcuts and clicks. The icons stay in a single row. Turn on **Show selected app name** to see the name below the selected icon. **Icon size** sets its maximum width, from 56 to 128 points. **Magnify selection** makes the other icons smaller. Dockie fits the row to the space macOS provides. Animated themes follow the macOS **Reduce Motion** setting.
+
+On the first launch after upgrading, Dockie copies your previous switcher appearance from the dock. You can then change either page independently.
 
 Dockie appears in Command+Tab while its Settings or Welcome window is open, even if **App Switcher** is off. When both windows are closed, Dockie leaves the switcher and stays available in the menu bar.
+
+## Updates
+
+Go to **Settings → General → Updates** to turn automatic updates on or off or choose **Check Now**. Dockie checks public, stable [GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases). No stable Dockie release has been published yet. You can build from source using the steps above.
+
+Before installing a newer version, Dockie checks the signing identity, bundle identifier and version. If the running copy cannot install updates, Dockie offers a link to the release for manual installation. Installation restarts Dockie. Finish any recording or transcription, then copy and clear any text-only result first.
+
+To prepare a release, run `./build.sh` followed by `./tools/package-update.sh`. Packaging requires a certificate-signed `build/Dockie.app`. Set `SIGN_ID` when building to select the signing identity. The script creates and verifies `build/Dockie-<version>.zip`. Publishing is a separate manual step. Pair a tag such as `v1.2` with `Dockie-1.2.zip`. Three-part versions such as `v1.2.1` pair with `Dockie-1.2.1.zip`.
 
 ## Transcribe audio
 
@@ -61,6 +73,8 @@ Run these commands from the project root. The tests use temporary profiles, gene
 ```sh
 Tests/run.sh Tests/LocalizationTests.swift
 Tests/run.sh Tests/IntegrationTests.swift
+Tests/run.sh Tests/AppearanceTests.swift
+Tests/run.sh Tests/UpdaterTests.swift
 Tests/TinyASR.sh
 Tests/AppleSpeech.sh
 Tests/run.sh Tests/SpokenLanguageDetectorTests.swift
@@ -73,6 +87,6 @@ Tests/QuickAccess.sh
 Tests/run.sh Tests/VoicePanelTests.swift
 ```
 
-Run the UI checks in a logged-in graphical session. Use `Tests/run.sh Tests/IntegrationTests.swift --windows` to check that opening and closing Dockie windows updates the app’s visibility in Command+Tab. Use `Tests/QuickAccess.sh --render` to render sample app rows for each theme in `build/app-switcher/`. To verify window stacking, hold Command+Tab on the running app and check that only one name appears below the selected icon. The isolated previews omit the underlying system panel. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
+Run the UI checks in a logged-in graphical session. Use `Tests/run.sh Tests/IntegrationTests.swift --windows` to check that opening and closing Dockie windows updates the app’s visibility in Command+Tab. Use `Tests/QuickAccess.sh --render` to render sample app rows for each theme and icon size extremes in `build/app-switcher/`. To verify window stacking, enable app names on the App Switcher page, hold Command+Tab and check that only one name appears below the selected icon. The isolated previews omit the underlying system panel. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
 
 Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.
