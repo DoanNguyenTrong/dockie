@@ -17,8 +17,15 @@ enum TinyASR {
         let join: Bool?
     }
 
-    /// Load the selected model only for this recording. All handles stay local to the task.
-    @concurrent static func transcribe(_ url: URL, model: TinyASRModel) async throws -> String {
+    private struct SessionEvent: Decodable {
+        let type: String
+        let words: [Word]?
+        let open: [Word]?
+        let tail: [Word]?
+    }
+
+    /// Each task owns its model until it has released the session or file handle.
+    private static func load(_ model: TinyASRModel) throws -> OpaquePointer {
         try Task.checkCancellation()
         guard let assets = Bundle.main.resourceURL?.appendingPathComponent("TinyASR") else {
             throw TinyASRError.model
@@ -27,10 +34,84 @@ enum TinyASR {
         guard let models = tinyasr_load_file(path(model.pack), path("silero_vad.onnx"), nil, 0) else {
             throw TinyASRError.model
         }
-        defer { tinyasr_free(models) }
         tinyasr_set_threads(models, 4)
-        guard tinyasr_set_para_file(models, path("tinypar.tpar"), nil, 0) == 1,
-              let file = tinyasr_file_new(models, model.rawValue, 0, nil, 0) else {
+        guard tinyasr_set_para_file(models, path("tinypar.tpar"), nil, 0) == 1 else {
+            tinyasr_free(models)
+            throw TinyASRError.model
+        }
+        return models
+    }
+
+    private static func append(_ words: [Word], to text: inout String) {
+        for word in words {
+            if !text.isEmpty, !text.hasSuffix("\n"), word.join != true { text += " " }
+            text += word.text
+        }
+    }
+
+    /// Consume 16 kHz mono PCM. Each update replaces the entire previous preview.
+    @concurrent static func stream(_ input: AsyncStream<[Float]>, model: TinyASRModel,
+                                   update: @escaping @Sendable (String) -> Void) async throws {
+        let models = try load(model)
+        defer { tinyasr_free(models) }
+        try Task.checkCancellation()
+        guard let session = tinyasr_session_new(models, model.rawValue, nil, 0, 0, nil, 0) else {
+            throw TinyASRError.model
+        }
+        defer { tinyasr_session_free(session) }
+
+        let decoder = JSONDecoder()
+        var committed = "", preview = ""
+        func consume(_ json: UnsafePointer<CChar>?) throws {
+            try Task.checkCancellation()
+            guard let json, let events = try? decoder.decode([SessionEvent].self, from: Data(bytes: json, count: strlen(json))) else {
+                throw TinyASRError.recognition
+            }
+            // A single push may commit a sentence and revise the tentative suffix several times.
+            var next = preview
+            for event in events {
+                switch event.type {
+                case "commit", "replace":
+                    guard let words = event.words else { throw TinyASRError.recognition }
+                    if event.type == "replace" { committed = "" } // final paragraph formatting
+                    append(words, to: &committed)
+                    next = committed
+                case "partial":
+                    guard let open = event.open, let tail = event.tail else { throw TinyASRError.recognition }
+                    next = committed
+                    append(open, to: &next)
+                    append(tail, to: &next)
+                case "eou": break // end-of-turn confidence, no text
+                default: throw TinyASRError.recognition
+                }
+            }
+            if next != preview {
+                preview = next
+                update(next.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+
+        // Bound cancellation latency even when the producer delivers a large buffer.
+        let chunk = max(1, Int(tinyasr_chunk_ms(models))) * 16
+        for await samples in input {
+            try Task.checkCancellation()
+            try samples.withUnsafeBufferPointer { pcm in
+                guard let base = pcm.baseAddress else { return }
+                for offset in stride(from: 0, to: pcm.count, by: chunk) {
+                    try consume(tinyasr_session_push(session, base + offset, min(chunk, pcm.count - offset)))
+                }
+            }
+        }
+        // A cancelled AsyncStream also exits its loop normally. Only flush a completed recording.
+        try Task.checkCancellation()
+        try consume(tinyasr_session_finish(session))
+        guard !committed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw TinyASRError.noSpeech }
+    }
+
+    @concurrent static func transcribe(_ url: URL, model: TinyASRModel) async throws -> String {
+        let models = try load(model)
+        defer { tinyasr_free(models) }
+        guard let file = tinyasr_file_new(models, model.rawValue, 0, nil, 0) else {
             throw TinyASRError.model
         }
         defer { tinyasr_file_free(file) }
@@ -44,10 +125,7 @@ enum TinyASR {
                 guard let words = try? decoder.decode([Word].self, from: Data(bytes: json, count: strlen(json))) else {
                     throw TinyASRError.recognition
                 }
-                for word in words {
-                    if !transcript.isEmpty, !transcript.hasSuffix("\n"), word.join != true { transcript += " " }
-                    transcript += word.text
-                }
+                append(words, to: &transcript)
                 try Task.checkCancellation()
             }
         }
