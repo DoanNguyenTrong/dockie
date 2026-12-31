@@ -68,6 +68,7 @@ struct SoundDevice: Identifiable, Equatable { var id: String; var name: String }
 /// Ghi micro đã chọn, tiếng của máy, hoặc cả hai vào một tệp m4a.
 final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, SCStreamOutput, SCStreamDelegate {
     private let q = DispatchQueue(label: "ben.sound"), url: URL, temp: URL, both: Bool
+    private let live: LiveAudio?
     private(set) var savedURL: URL?
     private var writer: AVAssetWriter, micIn: AVAssetWriterInput?, sysIn: AVAssetWriterInput?
     private var session: AVCaptureSession?, stream: SCStream?
@@ -79,8 +80,9 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
     var level: Double { q.sync { max(micLevel, sysLevel) } }
     var hasSound: Bool { q.sync { heard } }
 
-    init(_ u: URL, mic: AVCaptureDevice?, system: Bool) throws {
+    init(_ u: URL, mic: AVCaptureDevice?, system: Bool, live: LiveAudio? = nil) throws {
         url = u; both = mic != nil && system
+        self.live = live
         temp = both ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov") : u
         writer = try AVAssetWriter(outputURL: temp, fileType: both ? .mov : .m4a)
         super.init()
@@ -114,7 +116,12 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         watch.forEach { NotificationCenter.default.removeObserver($0) }; watch = []
         if let s = session { await withCheckedContinuation { c in DispatchQueue.global(qos: .userInitiated).async { s.stopRunning(); c.resume() } } }
         if let s = stream { try? await s.stopCapture() }
-        let ok = q.sync { () -> Bool in ended = true; if begun { micIn?.markAsFinished(); sysIn?.markAsFinished() }; return begun }
+        let ok = q.sync { () -> Bool in
+            ended = true
+            live?.finish()
+            if begun { micIn?.markAsFinished(); sysIn?.markAsFinished() }
+            return begun
+        }
         guard ok else { writer.cancelWriting(); try? FileManager.default.removeItem(at: temp); return false }
         await writer.finishWriting()
         guard writer.status == .completed else { return false }
@@ -145,7 +152,9 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         guard !ended, let i, CMSampleBufferDataIsReady(b), writer.status == .writing else { return }
         if db > -75 { heard = true }
         if !begun { writer.startSession(atSourceTime: b.presentationTimeStamp); begun = true }
-        if i.isReadyForMoreMediaData { i.append(b) }
+        if i.isReadyForMoreMediaData, i.append(b) {
+            live?.append(b, system: i === sysIn)
+        }
     }
     func stream(_ s: SCStream, didStopWithError e: Error) { DispatchQueue.main.async { self.onBreak?(tr("macOS đã dừng thu tiếng của máy.", "macOS stopped system audio capture.")) } }
 }

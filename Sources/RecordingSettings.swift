@@ -14,8 +14,8 @@ struct RecordingsTab: View {
     var body: some View {
         Form {
             Section {
-                SpeechPickers()
-                Toggle(tr("Tự động chuyển thành văn bản sau khi ghi", "Transcribe automatically after recording"),
+                SpeechPickers().disabled(voice.on || voice.starting)
+                Toggle(tr("Chép lời trực tiếp và lưu khi dừng ghi", "Transcribe live and save when recording stops"),
                        isOn: $store.config.autoTranscribe)
                     .disabled(voice.on || voice.starting)
             } header: {
@@ -43,6 +43,7 @@ struct RecordingsTab: View {
                     Spacer()
                     Text("⌃⌥M").foregroundStyle(.secondary)
                 }
+                if let live = voice.live { LiveTranscriptView(live: live) }
                 if !voice.on && !voice.starting {
                     SourcePickers(mic: $store.config.voiceMic, system: $store.config.voiceSystem, deviceWidth: 340)
                     if !store.config.autoTranscribe { MemosRow() }
@@ -177,7 +178,6 @@ struct TranscriptDetail: View {
     var compact = false
     private let transcripts = Transcripts.shared
     @State private var text = ""
-    @State private var copied = false
     @State private var readFailed = false
     @State private var refresh = 0
     @State private var textHeight: CGFloat = 0
@@ -195,6 +195,7 @@ struct TranscriptDetail: View {
 
     var body: some View {
         let busy = transcripts.contains(request)
+        let draft = transcripts.drafts[request]
         let unsaved = transcripts.unsaved[request]
         let voice = Voice.shared
         VStack(alignment: .leading, spacing: 10) {
@@ -216,16 +217,7 @@ struct TranscriptDetail: View {
                     Text(transcripts.active == request ? tr("Đang chép…", "Transcribing…") : tr("Đang chờ", "Queued"))
                     Button(tr("Huỷ", "Cancel")) { transcripts.cancel(request) }
                 } else if !text.isEmpty {
-                    Button {
-                        copied = Self.copy(text)
-                    } label: {
-                        Label(copied ? tr("Đã chép", "Copied") : tr("Sao chép", "Copy"),
-                              systemImage: copied ? "checkmark" : "doc.on.doc")
-                    }.task(id: copied) {
-                        guard copied else { return }
-                        try? await Task.sleep(for: .seconds(2))
-                        if !Task.isCancelled { copied = false }
-                    }
+                    CopyTranscriptButton(text: text)
                     if !compact && unsaved == nil {
                         Button(tr("Mở .txt", "Open .txt")) { NSWorkspace.shared.open(request.output) }
                     }
@@ -244,6 +236,14 @@ struct TranscriptDetail: View {
             } else if unsaved != nil {
                 Text(tr("Không lưu được tệp. Hãy sao chép văn bản.", "Couldn’t save the file. Copy the text to keep it.")).foregroundStyle(.secondary)
             }
+            if let draft, text.isEmpty {
+                HStack {
+                    Text(tr("Bản nháp trực tiếp", "Live draft")).foregroundStyle(.secondary)
+                    Spacer()
+                    CopyTranscriptButton(text: draft)
+                }
+                LiveTranscriptText(text: draft).frame(height: 96)
+            }
             if !text.isEmpty {
                 if compact {
                     ScrollView {
@@ -261,7 +261,6 @@ struct TranscriptDetail: View {
             guard !busy else { return }
             text = ""
             readFailed = false
-            copied = false
             if let unsaved { text = unsaved; return }
             guard FileManager.default.fileExists(atPath: request.output.path) else { return }
             let saved = await Task.detached { [request] in try? String(contentsOf: request.output, encoding: .utf8) }.value

@@ -106,6 +106,7 @@ enum TranscriptionFailure {
     private(set) var waiting: [TranscriptRequest] = []
     private(set) var failures: [TranscriptRequest: TranscriptionFailure] = [:]
     private(set) var unsaved: [TranscriptRequest: String] = [:]
+    private(set) var drafts: [TranscriptRequest: String] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
     var isBusy: Bool { active != nil }
 
@@ -113,14 +114,16 @@ enum TranscriptionFailure {
         active == request || waiting.contains(request)
     }
 
-    func enqueue(_ request: TranscriptRequest) {
+    func enqueue(_ request: TranscriptRequest, draft: String = "") {
         guard !contains(request), !FileManager.default.fileExists(atPath: request.output.path) else { return }
+        if !draft.isEmpty { drafts[request] = draft }
         failures[request] = nil
         waiting.append(request)
         startNext()
     }
 
     func cancel(_ request: TranscriptRequest) {
+        drafts[request] = nil
         waiting.removeAll { $0 == request }
         if active == request { task?.cancel() }
     }
@@ -130,6 +133,7 @@ enum TranscriptionFailure {
         waiting.removeAll { $0.audio == audio }
         if let active, active.audio == audio { cancel(active) }
         failures = failures.filter { $0.key.audio != audio }
+        drafts = drafts.filter { $0.key.audio != audio }
         unsaved = unsaved.filter { $0.key.audio != audio }
     }
 
@@ -146,6 +150,7 @@ enum TranscriptionFailure {
             do {
                 let text = try await request.model.transcribe(request.audio)
                 try Task.checkCancellation()
+                drafts[request] = nil
                 guard FileManager.default.fileExists(atPath: request.audio.path) else { return }
                 do {
                     // Preserve existing user edits and transcripts from other models.

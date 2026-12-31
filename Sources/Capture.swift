@@ -39,6 +39,7 @@ enum Media {
     var starting = false
     var quiet = false
     var memos = false          // Voice Memos đang ghi thay
+    var live: LiveTranscript?
     @ObservationIgnored private var oldInput: String?
     @ObservationIgnored private var rec: SoundRecorder?
     @ObservationIgnored private var file: URL?
@@ -89,9 +90,12 @@ enum Media {
                 let mic = cfg.voiceMic ? AudioIO.shared.mic(cfg.micID) : nil
                 if cfg.voiceMic, mic == nil { fail(tr("Không tìm thấy micro nào.", "No microphone found.")); return }
                 let u = try Media.new(tr("Ghi âm", "Recording"), "m4a", Media.voices); made = u
-                let r = try SoundRecorder(u, mic: mic, system: cfg.voiceSystem)
+                let model = cfg.autoTranscribe ? cfg.speechModel : nil
+                let input = model.map { _ in LiveAudio(mic: mic != nil, system: cfg.voiceSystem) }
+                let r = try SoundRecorder(u, mic: mic, system: cfg.voiceSystem, live: input)
                 r.onBreak = { [weak self, weak r] m in guard let self, let r, self.rec === r else { return }; self.stop(); self.error = m; AppDelegate.shared.show(.voice) }
                 do { try await r.start() } catch { _ = await r.stop(); throw error }
+                if let model, let input { live = LiveTranscript(model: model, input: input.samples) }
                 rec = r; file = u; starting = false; since = Date(); levels = levels.map { _ in 0 }
                 let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
                     guard let self, let r = self.rec, let s = self.since else { return }
@@ -118,16 +122,18 @@ enum Media {
         guard let r = rec else { done?(); return }
         timer?.invalidate(); timer = nil; rec = nil; since = nil; quiet = false; starting = true
         AppDelegate.shared.recordingChanged()
-        let model = cfg.autoTranscribe ? cfg.speechModel : nil
+        let preview = live
         Task { @MainActor in
+            preview?.stop()
             let ok = await r.stop()
+            live = nil
             file = nil
             starting = false
             reload()
             if !ok { fail(tr("Bản ghi trống, thiết bị không gửi tiếng nào.", "The recording is empty. The device sent no audio.")) }
-            else if let url = r.savedURL, let model {
+            else if let url = r.savedURL, let preview {
                 Transcripts.shared.selected = url
-                Transcripts.shared.enqueue(TranscriptRequest(audio: url, model: model))
+                Transcripts.shared.enqueue(TranscriptRequest(audio: url, model: preview.model), draft: preview.text)
             }
             else if cfg.useVoiceMemos { Memos.shared.note = tr("Bản ghi đang ở thư mục Nhạc. Thêm phím tắt để lần sau ghi thẳng vào Voice Memos.", "Saved in Music. Add the shortcut to record directly in Voice Memos next time.") }
             done?()
@@ -398,8 +404,13 @@ struct VoicePanel: View {
                 }
             }
             if v.memos { Button(tr("Mở Voice Memos", "Open Voice Memos")) { Memos.shared.openApp() } }
-            else if v.on {
-                Bars(levels: v.levels, color: Theme.rec).frame(height: 44)
+            else if v.on || v.live != nil {
+                if v.on { Bars(levels: v.levels, color: Theme.rec).frame(height: 44) }
+                if let live = v.live {
+                    LiveTranscriptView(live: live, compact: true)
+                        .padding(12)
+                        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                }
                 if v.quiet { Text(tr("Chưa nghe thấy tiếng nào. Kiểm tra lại thiết bị đã chọn.", "No audio detected. Check the selected device.")).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
             } else {
                 VStack(alignment: .leading, spacing: 9) {
@@ -419,24 +430,9 @@ struct VoicePanel: View {
                 Text(v.denied && st.config.voiceMic ? tr("Dockie chưa được dùng micro.", "Dockie doesn’t have microphone access.") : v.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 if v.denied && st.config.voiceMic { Button(tr("Mở phần Micro", "Open Microphone Settings")) { openPrivacy("Microphone") } }
             }
-            Divider()
-            if v.files.isEmpty { Text(st.config.useVoiceMemos && Memos.shared.ready ? tr("Bản ghi sẽ nằm trong app Voice Memos.", "Recordings will be saved in Voice Memos.") : tr("Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.", "Recordings will be saved in Music/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
-            else {
-                VStack(spacing: 2) { ForEach(v.files.prefix(5), id: \.self) { u in
-                    let request = TranscriptRequest(audio: u, model: st.config.speechModel)
-                    HStack(spacing: 4) {
-                        Button { v.play(u) } label: { HStack(spacing: 9) { Image(systemName: v.playing == u ? "stop.fill" : "play.fill").font(.system(size: 12)).frame(width: 16); Text(u.deletingPathExtension().lastPathComponent).font(.system(size: 13)).lineLimit(1); Spacer(minLength: 0) } }.buttonStyle(Ghost(pad: 7)).disabled(v.on)
-                        TranscriptButton(request: request, expanded: $expanded)
-                        Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }.buttonStyle(Ghost(pad: 6)).help(tr("Hiện trong Finder", "Show in Finder")).accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
-                        Button { v.remove(u) } label: { Image(systemName: "trash") }.buttonStyle(Ghost(pad: 6)).help(tr("Bỏ bản ghi và văn bản vào Thùng rác", "Move recording and transcripts to Trash")).accessibilityLabel(tr("Bỏ bản ghi và văn bản vào Thùng rác", "Move recording and transcripts to Trash"))
-                    }.font(.system(size: 13)).onDrag { NSItemProvider(object: u as NSURL) }
-                    if expanded == u {
-                        TranscriptDetail(request: request, compact: true).id(request)
-                            .padding(10)
-                            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-                            .padding(.horizontal, 6).padding(.bottom, 4)
-                    }
-                } }.padding(.horizontal, -6)
+            if v.live == nil {
+                Divider()
+                history(v)
             }
         }.frame(width: 320)
         .onAppear {
@@ -450,6 +446,27 @@ struct VoicePanel: View {
             }
         }
         .onChange(of: transcripts.selected) { _, audio in expanded = audio }
+    }
+
+    @ViewBuilder private func history(_ v: Voice) -> some View {
+        if v.files.isEmpty { Text(st.config.useVoiceMemos && Memos.shared.ready ? tr("Bản ghi sẽ nằm trong app Voice Memos.", "Recordings will be saved in Voice Memos.") : tr("Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.", "Recordings will be saved in Music/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
+        else {
+            VStack(spacing: 2) { ForEach(v.files.prefix(5), id: \.self) { u in
+                let request = TranscriptRequest(audio: u, model: st.config.speechModel)
+                HStack(spacing: 4) {
+                    Button { v.play(u) } label: { HStack(spacing: 9) { Image(systemName: v.playing == u ? "stop.fill" : "play.fill").font(.system(size: 12)).frame(width: 16); Text(u.deletingPathExtension().lastPathComponent).font(.system(size: 13)).lineLimit(1); Spacer(minLength: 0) } }.buttonStyle(Ghost(pad: 7)).disabled(v.on)
+                    TranscriptButton(request: request, expanded: $expanded)
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }.buttonStyle(Ghost(pad: 6)).help(tr("Hiện trong Finder", "Show in Finder")).accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
+                    Button { v.remove(u) } label: { Image(systemName: "trash") }.buttonStyle(Ghost(pad: 6)).help(tr("Bỏ bản ghi và văn bản vào Thùng rác", "Move recording and transcripts to Trash")).accessibilityLabel(tr("Bỏ bản ghi và văn bản vào Thùng rác", "Move recording and transcripts to Trash"))
+                }.font(.system(size: 13)).onDrag { NSItemProvider(object: u as NSURL) }
+                if expanded == u {
+                    TranscriptDetail(request: request, compact: true).id(request)
+                        .padding(10)
+                        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal, 6).padding(.bottom, 4)
+                }
+            } }.padding(.horizontal, -6)
+        }
     }
 }
 
