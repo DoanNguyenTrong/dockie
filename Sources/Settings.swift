@@ -58,13 +58,54 @@ struct ThemeGrid: View {
     }
 }
 
+private struct InterfaceSection: View {
+    @Bindable var store = Store.shared
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $store.config.dockEnabled) {
+                Label("Dock", systemImage: "dock.rectangle")
+                Text(tr("Hiện thanh Dockie với ứng dụng, tiện ích và thú nuôi.",
+                        "Show Dockie with your apps, widgets and pets."))
+            }
+            Toggle(isOn: $store.config.quickAccessEnabled) {
+                Label(tr("Truy cập nhanh", "Quick Access"), systemImage: "macwindow.on.rectangle")
+                Text(tr("Giữ ⌥ (Alt) và bấm Tab để chọn cửa sổ. Thêm ⇧ để lùi, thả ⌥ để mở hoặc bấm Esc để huỷ.",
+                        "Hold ⌥ (Alt) and press Tab to cycle windows. Add ⇧ to go back, release ⌥ to switch or press Esc to cancel."))
+            }
+            if store.config.quickAccessEnabled {
+                TimelineView(.periodic(from: .now, by: 2)) { _ in
+                    if !AXIsProcessTrusted() {
+                        HStack {
+                            Text(tr("Cho phép Dockie trong Trợ năng để chuyển cửa sổ.",
+                                    "Allow Dockie in Accessibility to switch windows."))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button(tr("Mở phần Trợ năng", "Open Accessibility")) {
+                                AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+                                openPrivacy("Accessibility")
+                            }
+                        }
+                    } else if !QuickAccess.shared.isRunning {
+                        Label(tr("Đang thử lại phím tắt ⌥Tab…", "Retrying the ⌥Tab shortcut…"), systemImage: "clock")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } footer: {
+            if !store.config.dockEnabled {
+                Text(tr("Mở Cài đặt từ biểu tượng Dockie trên thanh menu để bật lại dock.",
+                        "Use the Dockie menu bar icon to open Settings and turn the dock back on."))
+            }
+        }
+    }
+}
+
 struct LookTab: View {
     @Bindable var s = Store.shared
     var body: some View {
         Form {
-            Section {
-                Toggle("Dock", isOn: $s.config.dockEnabled)
-            }
+            InterfaceSection()
             if s.config.theme == .ben { Section { Toggle(isOn: $s.config.showBoat) { Text(tr("Thuyền trên mặt nước", "Boat on the river")); Text(tr("Trôi từ trái sang phải trong một ngày. Khi hẹn giờ tập trung, thuyền đi theo phiên.", "The boat crosses the river over the course of a day. During a focus session it tracks the timer.")) } } }
             Section {
                 LabeledContent(tr("Cỡ biểu tượng", "Icon size")) { HStack { Slider(value: $s.config.iconSize, in: 32...72); Text("\(Int(s.config.iconSize)) pt").monospacedDigit().frame(width: 48, alignment: .trailing) } }

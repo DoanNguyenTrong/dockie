@@ -51,12 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let store = Store.shared
         if store.config.shouldHideSystemDock { SystemDock.hide() } else { SystemDock.restore() }
         buildDocks(); buildMenuBar()
+        QuickAccess.shared.setEnabled(store.config.quickAccessEnabled)
         var lastKey = key(), lastScreens = store.config.allScreens, lastWs = store.ws, lastLook = "\(store.config.theme) \(store.config.iconSize)"
         var lastLanguage = store.config.language
         var lastDock = store.config.dockEnabled
         store.onChange = { [weak self] in
             DispatchQueue.main.async {
                 guard let self else { return }
+                QuickAccess.shared.setEnabled(store.config.quickAccessEnabled)
                 if lastLanguage != store.config.language {
                     lastLanguage = store.config.language
                     self.recordingChanged()
@@ -193,7 +195,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard (try? p.run()) != nil else { return }
         relaunching = true; NSApp.terminate(nil)
     }
-    func applicationWillTerminate(_ n: Notification) { Store.shared.saveNow(); if !relaunching { SystemDock.restore() } }
+    func applicationWillTerminate(_ n: Notification) {
+        QuickAccess.shared.setEnabled(false)
+        Store.shared.saveNow()
+        if !relaunching { SystemDock.restore() }
+    }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { openSettings(); return false }
 
     private func every(_ t: Double, _ f: @escaping () -> Void) { let x = Timer(timeInterval: t, repeats: true) { _ in f() }; x.tolerance = t * 0.2; RunLoop.main.add(x, forMode: .common); timers.append(x) }
