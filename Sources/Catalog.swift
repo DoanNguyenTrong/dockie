@@ -12,17 +12,18 @@ enum ThemeID: String, Codable, CaseIterable, Identifiable {
 enum ThemeGroup: String, CaseIterable, Identifiable {
     case diadiem = "Địa điểm", lichsu = "Lịch sử Việt Nam", thiennhien = "Thiên nhiên", doithuong = "Đời thường", letet = "Lễ Tết", pixel = "Pixel", thegioi = "Thế giới khác", nen = "Nền đơn giản", chatlieu = "Chất liệu"
     var id: String { rawValue }
-    var title: String {
+    var title: String { tr(rawValue, englishTitle) }
+    var englishTitle: String {
         switch self {
-        case .diadiem: tr(rawValue, "Places")
-        case .lichsu: tr(rawValue, "Vietnamese History")
-        case .thiennhien: tr(rawValue, "Nature")
-        case .doithuong: tr(rawValue, "Everyday Life")
-        case .letet: tr(rawValue, "Holidays")
+        case .diadiem: "Places"
+        case .lichsu: "Vietnamese History"
+        case .thiennhien: "Nature"
+        case .doithuong: "Everyday Life"
+        case .letet: "Holidays"
         case .pixel: rawValue
-        case .thegioi: tr(rawValue, "Other Worlds")
-        case .nen: tr(rawValue, "Simple Backgrounds")
-        case .chatlieu: tr(rawValue, "Materials")
+        case .thegioi: "Other Worlds"
+        case .nen: "Simple Backgrounds"
+        case .chatlieu: "Materials"
         }
     }
     var ids: [ThemeID] {
