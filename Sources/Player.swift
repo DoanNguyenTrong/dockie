@@ -73,7 +73,7 @@ enum Player {
             if parts.count == 2, !["you", "discover", "search", "charts"].contains(parts[0]) { var u = URLComponents(string: "https://soundcloud.com/oembed")!; u.queryItems = [.init(name: "format", value: "json"), .init(name: "url", value: "https://soundcloud.com/\(parts[0])/\(parts[1])")]; p.lookup = u.string }
         case "Spotify": if let r = p.title.range(of: " • ") { p.artist = String(p.title[r.upperBound...]); p.title = String(p.title[..<r.lowerBound]) }
         default: break }
-        if p.title.isEmpty || p.title == s { p.title = "Đang phát trên \(s)" }
+        if p.title.isEmpty || p.title == s { p.title = tr("Đang phát trên \(s)", "Playing on \(s)") }
         return p
     }
     static func clean(_ raw: String, _ site: String) -> String {

@@ -72,9 +72,9 @@ func joint(_ a: P, _ b: P, _ l1: Double, _ l2: Double, _ side: Double) -> P {
 enum PetKind: String, Codable, CaseIterable, Identifiable {
     case tabby, calico, corgi, phuquoc, fox, rabbit, capy, duck
     var id: String { rawValue }
-    var title: String { switch self { case .tabby: "Mèo mướp"; case .calico: "Mèo tam thể"; case .corgi: "Corgi"; case .phuquoc: "Chó Phú Quốc"; case .fox: "Cáo đỏ"; case .rabbit: "Thỏ nâu"; case .capy: "Capybara"; case .duck: "Vịt cổ xanh" } }
+    var title: String { switch self { case .tabby: tr("Mèo mướp", "Tabby"); case .calico: tr("Mèo tam thể", "Calico"); case .corgi: "Corgi"; case .phuquoc: tr("Chó Phú Quốc", "Phú Quốc Ridgeback"); case .fox: tr("Cáo đỏ", "Red Fox"); case .rabbit: tr("Thỏ nâu", "Brown Rabbit"); case .capy: "Capybara"; case .duck: tr("Vịt cổ xanh", "Mallard") } }
     var defaultName: String { switch self { case .tabby: "Mướp"; case .calico: "Vện"; case .corgi: "Bánh Mì"; case .phuquoc: "Mực"; case .fox: "Lửa"; case .rabbit: "Cà Rốt"; case .capy: "Bưởi"; case .duck: "Cạc" } }
-    var food: String { switch self { case .tabby, .calico: "cá khô"; case .corgi, .phuquoc: "khúc xương"; case .fox: "quả mọng"; case .rabbit: "cà rốt"; case .capy: "dưa hấu"; case .duck: "hạt thóc" } }
+    var food: String { switch self { case .tabby, .calico: tr("cá khô", "dried fish"); case .corgi, .phuquoc: tr("khúc xương", "a bone"); case .fox: tr("quả mọng", "berries"); case .rabbit: tr("cà rốt", "a carrot"); case .capy: tr("dưa hấu", "watermelon"); case .duck: tr("hạt thóc", "rice") } }
     var cat: Bool { self == .tabby || self == .calico }
     var dog: Bool { self == .corgi || self == .phuquoc }
 }
@@ -232,7 +232,7 @@ struct Critter {
         }
         if pose.hang > 0.01 { f = lerp(f, top + pt((front ? -1 : 1.4) + 0.9 * sin(t * 5 + Double(i) * 1.7), b.leg * 0.96), pose.hang) }
         let d = f - top, l = max(1, len(d))
-        g.scoped { m in m.translateBy(x: top.x, y: top.y); m.rotate(by: .radians(atan2(d.y, d.x) - .pi / 2)); m.scaleBy(x: 1, y: l / b.leg); m.translateBy(x: -16, y: -4); m.scaleBy(x: 1, y: b.leg / legLen); m.translateBy(x: 0, y: 4 * (legLen / b.leg - 1)); put(m, part) }
+        g.scoped { m in m.translateBy(x: top.x, y: top.y); m.rotate(by: .radians(atan2(Double(d.y), Double(d.x)) - Double.pi / 2)); m.scaleBy(x: 1, y: l / b.leg); m.translateBy(x: -16, y: -4); m.scaleBy(x: 1, y: b.leg / legLen); m.translateBy(x: 0, y: 4 * (legLen / b.leg - 1)); put(m, part) }
     }
     private var legLen: Double { switch kind { case .corgi: 5.4; case .phuquoc: 8.6; case .capy: 4.6; default: 8.2 } }   // độ dài vẽ trong tools/pets.py
 

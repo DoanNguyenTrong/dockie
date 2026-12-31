@@ -12,7 +12,7 @@ struct PetData: Codable, Identifiable, Equatable {
 
     /// Lớn dần theo mức thân thiết: 0 là mới về, 1 là trưởng thành.
     var growth: Double { min(1, bond / 60) }
-    var stage: String { growth < 0.35 ? "Còn nhỏ" : growth < 1 ? "Đang lớn" : "Trưởng thành" }
+    var stage: String { growth < 0.35 ? tr("Còn nhỏ", "Young") : growth < 1 ? tr("Đang lớn", "Growing") : tr("Trưởng thành", "Adult") }
     var days: Int { max(1, (Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: born), to: Date()).day ?? 0) + 1) }
     mutating func pass(_ s: Double, asleep: Bool) {
         food = (food - s / 360).clamped(5, 100); joy = (joy - s / 480).clamped(5, 100)
@@ -44,7 +44,27 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox } }
 @Observable final class Pets {
     static let shared = Pets()
     var selected = ""
-    var mood: [String: String] = [:]
+    enum Mood: Equatable {
+        case hidden, sleeping, eating, playing(PlayKind?), held, delighted
+        case hungry, sleepy, playful, happy, calm
+
+        var title: String {
+            switch self {
+            case .hidden: tr("Đang ẩn", "Hidden")
+            case .sleeping: tr("Đang ngủ", "Sleeping")
+            case .eating: tr("Đang ăn", "Eating")
+            case .playing(let game): game?.title ?? tr("Đang chơi", "Playing")
+            case .held: tr("Được bế", "Held")
+            case .delighted: tr("Thích lắm", "Delighted")
+            case .hungry: tr("Đói bụng", "Hungry")
+            case .sleepy: tr("Buồn ngủ", "Sleepy")
+            case .playful: tr("Muốn chơi", "Playful")
+            case .happy: tr("Vui vẻ", "Happy")
+            case .calm: tr("Bình thường", "Calm")
+            }
+        }
+    }
+    private(set) var mood: [String: Mood] = [:]
     @ObservationIgnored var actors: [PetActor] = []
     @ObservationIgnored var game: Game?
     @ObservationIgnored private var acc = 0.0
@@ -67,12 +87,22 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox } }
         for d in list where actor(d.id) == nil { actors.append(PetActor(d)) }
         refresh()
     }
-    private func refresh() { var m: [String: String] = [:]; for d in list { m[d.id] = text(d) }; if m != mood { mood = m } }
-    private func text(_ d: PetData) -> String {
-        if hidden { return "Đang ẩn" }
-        guard let a = actor(d.id) else { return "" }
-        switch a.act { case .sleep: return "Đang ngủ"; case .eat: return "Đang ăn"; case .play: return game?.kind.title ?? "Đang chơi"; case .held: return "Được bế"; case .happy: return "Thích lắm"; default: break }
-        return d.food < 28 ? "Đói bụng" : d.rest < 22 ? "Buồn ngủ" : d.joy < 28 ? "Muốn chơi" : d.joy > 72 ? "Vui vẻ" : "Bình thường"
+    private func refresh() {
+        var next: [String: Mood] = [:]
+        for d in list { next[d.id] = currentMood(d) }
+        if next != mood { mood = next }
+    }
+    private func currentMood(_ d: PetData) -> Mood? {
+        if hidden { return .hidden }
+        guard let a = actor(d.id) else { return nil }
+        switch a.act {
+        case .sleep: return .sleeping
+        case .eat: return .eating
+        case .play: return .playing(game?.kind)
+        case .held: return .held
+        case .happy: return .delighted
+        default: return d.food < 28 ? .hungry : d.rest < 22 ? .sleepy : d.joy < 28 ? .playful : d.joy > 72 ? .happy : .calm
+        }
     }
     func adopt(_ k: PetKind) { guard list.count < 3 else { return }; hidden = false; let d = PetData(kind: k, name: k.defaultName); st.config.pets.append(d); selected = d.id; sync(); set(actor(d.id)!, .happy, 2) }
     func release(_ id: String) { st.config.pets.removeAll { $0.id == id }; sync() }
@@ -327,22 +357,19 @@ struct PetPanel: View {
             if let d = p.current, !adopting {
                 ZStack(alignment: .bottom) {
                     LinearGradient(colors: [Color(hex: 0xBFE0EA), Color(hex: 0xE9F2DE)], startPoint: .top, endPoint: .bottom)
-                    Canvas { g, s in
-                        for (j, col) in [(0, UInt32(0xB4D3A0)), (1, 0x93C07B)] { var q: [P] = []; for i in 0...12 { q.append(pt(s.width * Double(i) / 12, s.height * (0.66 + 0.11 * Double(j)) + 7 * sin(Double(i) * 1.1 + Double(j) * 2))) }; var h = smooth(q, closed: false); h.addLine(to: pt(s.width, s.height)); h.addLine(to: pt(0, s.height)); g.fill(h, with: .color(Color(hex: col))) }
-                        for i in 0..<70 { let x = hash(i, 1) * s.width, y = s.height * (0.86 + 0.14 * hash(i, 2)); g.stroke(Path { $0.move(to: pt(x, y)); $0.addQuadCurve(to: pt(x + 3 * (hash(i, 3) - 0.5) * 2, y - 7 - 5 * hash(i, 4)), control: pt(x, y - 4)) }, with: .color(Color(hex: i % 2 == 0 ? 0x6FA35C : 0x5B8F4C)), lineWidth: 1.3) }
-                    }
-                    PetPortrait(kind: d.kind, pose: p.mood[d.id] == "Đang ngủ" ? .sleep : p.mood[d.id] == "Thích lắm" ? .happy : .sit, young: 1 - d.growth, live: true, size: 128).padding(.bottom, 8)
+                    Canvas { g, size in drawMeadow(&g, size) }
+                    PetPortrait(kind: d.kind, pose: p.mood[d.id] == .sleeping ? .sleep : p.mood[d.id] == .delighted ? .happy : .sit, young: 1 - d.growth, live: true, size: 128).padding(.bottom, 8)
                 }.frame(height: 160).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 HStack(alignment: .firstTextBaseline) {
-                    TextField("Tên", text: Binding(get: { d.name }, set: { p.rename(d.id, $0) })).textFieldStyle(.plain).font(.system(size: 20, weight: .semibold)).accessibilityLabel("Tên thú")
-                    Spacer(); Text(p.mood[d.id] ?? "").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    TextField(tr("Tên", "Name"), text: Binding(get: { d.name }, set: { p.rename(d.id, $0) })).textFieldStyle(.plain).font(.system(size: 20, weight: .semibold)).accessibilityLabel(tr("Tên thú", "Pet name"))
+                    Spacer(); Text(p.mood[d.id]?.title ?? "").font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
-                Text("\(d.kind.title), \(d.stage.lowercased()), ngày thứ \(d.days)").font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, -10)
-                VStack(spacing: 8) { bar("No bụng", d.food, 0xE08A3C); bar("Vui vẻ", d.joy, 0xE4577A); bar("Khoẻ khoắn", d.rest, 0x4C9BD6) }
-                if p.hidden { Button { p.hidden = false } label: { Label("Hiện thú trên dock", systemImage: "eye").font(.system(size: 13, weight: .medium)).frame(maxWidth: .infinity) }.buttonStyle(Ghost(pad: 10)).background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }
+                Text(tr("\(d.kind.title), \(d.stage.lowercased()), ngày thứ \(d.days)", "\(d.kind.title), \(d.stage.lowercased()), day \(d.days)")).font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, -10)
+                VStack(spacing: 8) { bar(tr("No bụng", "Fullness"), d.food, 0xE08A3C); bar(tr("Vui vẻ", "Happiness"), d.joy, 0xE4577A); bar(tr("Khoẻ khoắn", "Energy"), d.rest, 0x4C9BD6) }
+                if p.hidden { Button { p.hidden = false } label: { Label(tr("Hiện thú trên dock", "Show Pets on Dock"), systemImage: "eye").font(.system(size: 13, weight: .medium)).frame(maxWidth: .infinity) }.buttonStyle(Ghost(pad: 10)).background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }
                 else { HStack(spacing: 8) {
-                    act("Cho ăn", "fork.knife") { p.feed(d.id) }; act("Chơi", "tennisball", on: gaming) { gaming.toggle() }; act("Vuốt ve", "hand.raised") { p.stroke(d.id) }
-                    act(p.mood[d.id] == "Đang ngủ" ? "Gọi dậy" : "Cho ngủ", "moon") { p.nap(d.id) }
+                    act(tr("Cho ăn", "Feed"), "fork.knife") { p.feed(d.id) }; act(tr("Chơi", "Play"), "tennisball", on: gaming) { gaming.toggle() }; act(tr("Vuốt ve", "Pet"), "hand.raised") { p.stroke(d.id) }
+                    act(p.mood[d.id] == .sleeping ? tr("Gọi dậy", "Wake Up") : tr("Cho ngủ", "Nap"), "moon") { p.nap(d.id) }
                 }
                     if gaming { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) { ForEach(PlayKind.menu) { q in
                         Button { p.play(d.id, q); Popup.shared.close() } label: { HStack(spacing: 8) { Image(systemName: q.symbol).font(.system(size: 15)).frame(width: 20); VStack(alignment: .leading, spacing: 1) { Text(q.title).font(.system(size: 13, weight: .medium)); Text(q.note).font(.system(size: 11)).foregroundStyle(Theme.dim).lineLimit(2).fixedSize(horizontal: false, vertical: true) }; Spacer(minLength: 0) }.frame(maxWidth: .infinity, minHeight: 40, alignment: .leading) }
@@ -351,22 +378,43 @@ struct PetPanel: View {
                 Divider()
                 HStack(spacing: 8) {
                     ForEach(p.list) { q in Button { p.selected = q.id; asking = false } label: { PetPortrait(kind: q.kind, size: 34).padding(4) }.buttonStyle(Ghost(pad: 0)).background(q.id == d.id ? Color.primary.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 9)).accessibilityLabel(q.name) }
-                    if p.list.count < 3 { Button { adopting = true } label: { Image(systemName: "plus").font(.system(size: 15, weight: .medium)).frame(width: 42, height: 42) }.buttonStyle(Ghost(pad: 0)).background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9)).help("Nhận nuôi thêm").accessibilityLabel("Nhận nuôi thêm") }
+                    if p.list.count < 3 { Button { adopting = true } label: { Image(systemName: "plus").font(.system(size: 15, weight: .medium)).frame(width: 42, height: 42) }.buttonStyle(Ghost(pad: 0)).background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9)).help(tr("Nhận nuôi thêm", "Adopt Another Pet")).accessibilityLabel(tr("Nhận nuôi thêm", "Adopt Another Pet")) }
                     Spacer()
-                    if !asking, !p.hidden { Button { p.hidden = true } label: { Image(systemName: "eye.slash") }.buttonStyle(Ghost(pad: 6)).help("Ẩn thú trên dock").accessibilityLabel("Ẩn thú trên dock") }
-                    if asking { Button("Trả về nhà \(d.name)?") { p.release(d.id); asking = false }.font(.system(size: 12)) } else { Button { asking = true } label: { Image(systemName: "house") }.buttonStyle(Ghost(pad: 6)).help("Trả về nhà").accessibilityLabel("Trả \(d.name) về nhà") }
+                    if !asking, !p.hidden { Button { p.hidden = true } label: { Image(systemName: "eye.slash") }.buttonStyle(Ghost(pad: 6)).help(tr("Ẩn thú trên dock", "Hide Pets on Dock")).accessibilityLabel(tr("Ẩn thú trên dock", "Hide Pets on Dock")) }
+                    if asking { Button(tr("Trả về nhà \(d.name)?", "Send \(d.name) home?")) { p.release(d.id); asking = false }.font(.system(size: 12)) } else { Button { asking = true } label: { Image(systemName: "house") }.buttonStyle(Ghost(pad: 6)).help(tr("Trả về nhà", "Send Home")).accessibilityLabel(tr("Trả \(d.name) về nhà", "Send \(d.name) home")) }
                 }
-                HStack { Text("Cỡ thú").font(.system(size: 13)); Slider(value: $st.config.petSize, in: 0.7...1.5) }
+                HStack { Text(tr("Cỡ thú", "Pet Size")).font(.system(size: 13)); Slider(value: $st.config.petSize, in: 0.7...1.5) }
             } else {
-                HStack { Text("Nhận nuôi").font(.system(size: 17, weight: .semibold)); Spacer(); if !p.list.isEmpty { Button("Quay lại") { adopting = false }.buttonStyle(Ghost(pad: 5)).font(.system(size: 13)) } }
+                HStack { Text(tr("Nhận nuôi", "Adopt")).font(.system(size: 17, weight: .semibold)); Spacer(); if !p.list.isEmpty { Button(tr("Quay lại", "Back")) { adopting = false }.buttonStyle(Ghost(pad: 5)).font(.system(size: 13)) } }
                 LazyVGrid(columns: [GridItem(.fixed(146), spacing: 10), GridItem(.fixed(146))], spacing: 10) { ForEach(PetKind.allCases) { k in
-                    Button { p.adopt(k); adopting = false } label: { VStack(spacing: 2) { PetPortrait(kind: k, size: 70); Text(k.title).font(.system(size: 13, weight: .medium)) }.frame(width: 146, height: 102) }.buttonStyle(Ghost(pad: 0)).background(Color(hex: 0xDCE8E2, 0.22), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityLabel("Nhận nuôi \(k.title)") } }
-                Text("Nuôi được tối đa ba con. Thú không bao giờ chết, chỉ đói và buồn.").font(.system(size: 12.5)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    Button { p.adopt(k); adopting = false } label: { VStack(spacing: 2) { PetPortrait(kind: k, size: 70); Text(k.title).font(.system(size: 13, weight: .medium)) }.frame(width: 146, height: 102) }.buttonStyle(Ghost(pad: 0)).background(Color(hex: 0xDCE8E2, 0.22), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityLabel(tr("Nhận nuôi \(k.title)", "Adopt \(k.title)")) } }
+                Text(tr("Nuôi được tối đa ba con. Thú không bao giờ chết, chỉ đói và buồn.", "Adopt up to three pets. They can get hungry or sad, but they never die.")).font(.system(size: 12.5)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }.frame(width: 304)
     }
+    private func drawMeadow(_ g: inout GraphicsContext, _ size: CGSize) {
+        let width = Double(size.width), height = Double(size.height)
+        let colors: [UInt32] = [0xB4D3A0, 0x93C07B]
+        for (j, color) in colors.enumerated() {
+            var points: [P] = []
+            for i in 0...12 {
+                let hill = 7 * sin(Double(i) * 1.1 + Double(j) * 2)
+                points.append(pt(width * Double(i) / 12, height * (0.66 + 0.11 * Double(j)) + hill))
+            }
+            var path = smooth(points, closed: false)
+            path.addLine(to: pt(width, height)); path.addLine(to: pt(0, height))
+            g.fill(path, with: .color(Color(hex: color)))
+        }
+        for i in 0..<70 {
+            let x = hash(i, 1) * width, y = height * (0.86 + 0.14 * hash(i, 2))
+            let tip = pt(x + 3 * (hash(i, 3) - 0.5) * 2, y - 7 - 5 * hash(i, 4))
+            var blade = Path()
+            blade.move(to: pt(x, y)); blade.addQuadCurve(to: tip, control: pt(x, y - 4))
+            g.stroke(blade, with: .color(Color(hex: i % 2 == 0 ? 0x6FA35C : 0x5B8F4C)), lineWidth: 1.3)
+        }
+    }
     private func bar(_ t: String, _ v: Double, _ c: UInt32) -> some View {
-        HStack(spacing: 10) { Text(t).font(.system(size: 13)).frame(width: 86, alignment: .leading); GeometryReader { q in ZStack(alignment: .leading) { Capsule().fill(.primary.opacity(0.12)); Capsule().fill(Color(hex: c)).frame(width: max(8, q.size.width * v / 100)) } }.frame(height: 8).animation(.snappy, value: v) }.accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityValue("\(Int(v)) phần trăm")
+        HStack(spacing: 10) { Text(t).font(.system(size: 13)).frame(width: 86, alignment: .leading); GeometryReader { q in ZStack(alignment: .leading) { Capsule().fill(.primary.opacity(0.12)); Capsule().fill(Color(hex: c)).frame(width: max(8, q.size.width * v / 100)) } }.frame(height: 8).animation(.snappy, value: v) }.accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityValue(tr("\(Int(v)) phần trăm", "\(Int(v)) percent"))
     }
     private func act(_ t: String, _ s: String, on: Bool = false, _ f: @escaping () -> Void) -> some View {
         Button(action: f) { VStack(spacing: 5) { Image(systemName: s).font(.system(size: 17)).frame(height: 20); Text(t).font(.system(size: 11.5)).lineLimit(1) }.frame(maxWidth: .infinity) }.buttonStyle(Ghost(pad: 8)).background(.primary.opacity(on ? 0.18 : 0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

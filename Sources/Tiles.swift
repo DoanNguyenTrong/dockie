@@ -9,16 +9,16 @@ extension WidgetKind {
     var sizes: ClosedRange<Int> { switch self { case .music, .calendar, .weather, .system: 1...4; default: 1...3 } }
     func note(_ n: Int) -> String {
         switch (self, n) {
-        case (.music, 1): "Bìa đĩa"; case (.music, 2): "Bìa đĩa và nút phát"; case (.music, 3): "Bìa đĩa, tên bài"; case (.music, _): "Tên bài, nút tới và lui"
-        case (.calendar, 1): "Ngày hôm nay"; case (.calendar, 2): "Ngày và âm lịch"; case (.calendar, 3): "Sự kiện kế tiếp"; case (.calendar, _): "Cả tuần này"
-        case (.clock, 1): "Mặt kim"; case (.clock, 2): "Giờ và ngày"; case (.clock, _): "Giờ và hai thành phố"
-        case (.weather, 1): "Nhiệt độ"; case (.weather, 2): "Nhiệt độ, trạng thái trời"; case (.weather, 3): "Cao thấp trong ngày"; case (.weather, _): "Năm giờ tới"
-        case (.system, 1): "CPU"; case (.system, 2): "CPU và bộ nhớ"; case (.system, 3): "CPU, bộ nhớ, ổ đĩa"; case (.system, _): "Biểu đồ CPU"
-        case (.focus, 1): "Vòng đếm"; case (.focus, 2): "Giờ còn lại"; case (.focus, _): "Giờ còn lại, nút chạy"
-        case (.clipboard, 1): "Số đoạn đã chép"; case (.clipboard, 2): "Số đoạn, có nhãn"; case (.clipboard, _): "Đoạn chép gần nhất"
-        case (.voice, 1): "Nút micro"; case (.voice, 2): "Nút ghi, thời gian"; case (.voice, _): "Nút ghi, sóng âm"
-        case (.capture, 1): "Nút máy ảnh"; case (.capture, 2): "Chụp vùng"; case (.capture, _): "Chụp vùng, cả màn hình, quay"
-        case (.pet, 1): "Chân dung"; case (.pet, 2): "Tên, tâm trạng"; case (.pet, _): "Tâm trạng, độ no, độ vui"
+        case (.music, 1): tr("Bìa đĩa", "Album art"); case (.music, 2): tr("Bìa đĩa và nút phát", "Album art and playback"); case (.music, 3): tr("Bìa đĩa, tên bài", "Album art and title"); case (.music, _): tr("Tên bài, nút tới và lui", "Title and playback controls")
+        case (.calendar, 1): tr("Ngày hôm nay", "Today’s date"); case (.calendar, 2): tr("Ngày và âm lịch", "Date and lunar date"); case (.calendar, 3): tr("Sự kiện kế tiếp", "Next event"); case (.calendar, _): tr("Cả tuần này", "Week view")
+        case (.clock, 1): tr("Mặt kim", "Analog clock"); case (.clock, 2): tr("Giờ và ngày", "Time and date"); case (.clock, _): tr("Giờ và hai thành phố", "Time and two cities")
+        case (.weather, 1): tr("Nhiệt độ", "Temperature"); case (.weather, 2): tr("Nhiệt độ, trạng thái trời", "Temperature and conditions"); case (.weather, 3): tr("Cao thấp trong ngày", "Daily high and low"); case (.weather, _): tr("Năm giờ tới", "Next five hours")
+        case (.system, 1): "CPU"; case (.system, 2): tr("CPU và bộ nhớ", "CPU and memory"); case (.system, 3): tr("CPU, bộ nhớ, ổ đĩa", "CPU, memory and disk"); case (.system, _): tr("Biểu đồ CPU", "CPU chart")
+        case (.focus, 1): tr("Vòng đếm", "Countdown ring"); case (.focus, 2): tr("Giờ còn lại", "Time left"); case (.focus, _): tr("Giờ còn lại, nút chạy", "Time left and start button")
+        case (.clipboard, 1): tr("Số đoạn đã chép", "Clip count"); case (.clipboard, 2): tr("Số đoạn, có nhãn", "Labeled clip count"); case (.clipboard, _): tr("Đoạn chép gần nhất", "Latest clip")
+        case (.voice, 1): tr("Nút micro", "Microphone button"); case (.voice, 2): tr("Nút ghi, thời gian", "Record button and timer"); case (.voice, _): tr("Nút ghi, sóng âm", "Record button and waveform")
+        case (.capture, 1): tr("Nút máy ảnh", "Camera button"); case (.capture, 2): tr("Chụp vùng", "Capture selection"); case (.capture, _): tr("Chụp vùng, cả màn hình, quay", "Selection, full screen and video")
+        case (.pet, 1): tr("Chân dung", "Portrait"); case (.pet, 2): tr("Tên, tâm trạng", "Name and mood"); case (.pet, _): tr("Tâm trạng, độ no, độ vui", "Mood, fullness and happiness")
         }
     }
     /// Nút nằm trong thẻ, tính từ mép phải.
@@ -81,7 +81,7 @@ extension WidgetTile {
             let m = Music.shared
             HStack(spacing: 8 * k) {
                 ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k)
-                two(m.hasTrack ? m.title : "Nhạc", m.hasTrack ? m.artist : "Chưa phát").frame(maxWidth: .infinity, alignment: .leading)
+                two(m.hasTrack ? m.title : tr("Nhạc", "Music"), m.hasTrack ? m.artist : tr("Chưa phát", "Not Playing")).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 0) { plain("backward.fill"); plain(m.playing ? "pause.fill" : "play.fill"); plain("forward.fill") }
             }.padding(.leading, 6 * k).padding(.trailing, 3 * k)
         case (.calendar, 1):
@@ -92,7 +92,7 @@ extension WidgetTile {
         case (.calendar, 2):
             TimelineView(.everyMinute) { t in
                 let c = Calendar.current.dateComponents([.day, .month, .weekday], from: t.date), l = Agenda.lunarDay(t.date)
-                HStack(spacing: 9 * k) { Text("\(c.day!)").font(f(27, .semibold)).monospacedDigit(); two("\(VN.weekday(c.weekday!)), Th \(c.month!)", "Âm \(l.day)/\(l.month)") }.padding(.horizontal, 8 * k)
+                HStack(spacing: 9 * k) { Text("\(c.day!)").font(f(27, .semibold)).monospacedDigit(); two("\(VN.weekday(c.weekday!)), \(VN.shortMonth(c.month!))", tr("Âm \(l.day)/\(l.month)", "Lunar \(l.month)/\(l.day)")) }.padding(.horizontal, 8 * k)
             }
         case (.calendar, 4):
             TimelineView(.everyMinute) { t in
@@ -122,7 +122,7 @@ extension WidgetTile {
             TimelineView(.everyMinute) { t in
                 let c = Calendar.current.dateComponents([.day, .month, .weekday], from: t.date)
                 HStack(spacing: 10 * k) {
-                    VStack(spacing: 0) { Text(VN.time(t.date)).font(f(22, .semibold)).monospacedDigit(); Text("\(VN.weekday(c.weekday!)), \(c.day!)/\(c.month!)").font(f(11)).foregroundStyle(look.sub) }.fixedSize()
+                    VStack(spacing: 0) { Text(VN.time(t.date)).font(f(22, .semibold)).monospacedDigit(); Text(tr("\(VN.weekday(c.weekday!)), \(c.day!)/\(c.month!)", "\(VN.weekday(c.weekday!)), \(VN.shortMonth(c.month!)) \(c.day!)")).font(f(11)).foregroundStyle(look.sub) }.fixedSize()
                     Rectangle().fill(look.ink.opacity(0.16)).frame(width: 1, height: 30 * k)
                     VStack(alignment: .leading, spacing: 3 * k) { ForEach(Array(Store.shared.config.worldClocks.prefix(2)), id: \.self) { z in
                         HStack(spacing: 4 * k) { Text(ClockPanel.name(z)).foregroundStyle(look.sub).frame(maxWidth: .infinity, alignment: .leading); Text(Self.zoned(t.date, z)).monospacedDigit().fontWeight(.semibold).fixedSize() }.font(f(11))
@@ -137,12 +137,12 @@ extension WidgetTile {
             HStack(spacing: 8 * k) {
                 Image(systemName: Weather.symbol(w.code, w.night)).symbolRenderingMode(sky).font(.system(size: 21 * k)).frame(width: 30 * k)
                 Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(f(24, .semibold)).monospacedDigit().fixedSize()
-                two(w.failed ? "Mất kết nối" : w.temp == nil ? "Đang tải" : Weather.text(w.code), d.map { "\(Int($0.lo.rounded()))° tới \(Int($0.hi.rounded()))°" } ?? Store.shared.config.city.name).frame(maxWidth: .infinity, alignment: .leading)
+                two(w.failed ? tr("Mất kết nối", "Offline") : w.temp == nil ? tr("Đang tải", "Loading") : Weather.text(w.code), d.map { tr("\(Int($0.lo.rounded()))° tới \(Int($0.hi.rounded()))°", "\(Int($0.lo.rounded()))° to \(Int($0.hi.rounded()))°") } ?? Store.shared.config.city.name).frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.horizontal, 9 * k)
         case (.weather, 4):
             let w = Weather.shared
             HStack(spacing: 8 * k) {
-                VStack(spacing: 1 * k) { Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(f(21, .semibold)).monospacedDigit(); Text(w.failed ? "Mất mạng" : w.temp == nil ? "Đang tải" : Weather.text(w.code)).font(f(10.5)).foregroundStyle(look.sub) }.fixedSize()
+                VStack(spacing: 1 * k) { Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(f(21, .semibold)).monospacedDigit(); Text(w.failed ? tr("Mất mạng", "Offline") : w.temp == nil ? tr("Đang tải", "Loading") : Weather.text(w.code)).font(f(10.5)).foregroundStyle(look.sub) }.fixedSize()
                 Rectangle().fill(look.ink.opacity(0.16)).frame(width: 1, height: 34 * k)
                 HStack(spacing: 0) { ForEach(w.hours.prefix(5)) { h in
                     VStack(spacing: 1 * k) { Text(h.label).font(f(9)).foregroundStyle(look.sub); Image(systemName: Weather.symbol(h.code, h.night)).symbolRenderingMode(sky).font(.system(size: 11 * k)).frame(height: 14 * k); Text("\(Int(h.temp.rounded()))°").font(f(10.5, .semibold)).monospacedDigit() }.frame(maxWidth: .infinity)
@@ -151,7 +151,7 @@ extension WidgetTile {
         case (.system, 1): gauge("CPU", SystemStats.shared.cpu)
         case (.system, 3):
             let s = SystemStats.shared
-            HStack(spacing: 0) { gauge("CPU", s.cpu).frame(maxWidth: .infinity); gauge("RAM", s.memUsed / s.memTotal).frame(maxWidth: .infinity); gauge("ĐĨA", 1 - s.diskFree / max(1, s.diskTotal)).frame(maxWidth: .infinity) }.padding(.horizontal, 5 * k)
+            HStack(spacing: 0) { gauge("CPU", s.cpu).frame(maxWidth: .infinity); gauge("RAM", s.memUsed / s.memTotal).frame(maxWidth: .infinity); gauge(tr("ĐĨA", "DISK"), 1 - s.diskFree / max(1, s.diskTotal)).frame(maxWidth: .infinity) }.padding(.horizontal, 5 * k)
         case (.system, 4):
             let s = SystemStats.shared, c = hot == .clear ? look.ink : hot
             HStack(spacing: 10 * k) {
@@ -170,7 +170,7 @@ extension WidgetTile {
                     ZStack { Ring(v: x.active ? 1 - x.progress : 1, color: c.opacity(x.active ? 1 : 0.45), base: look.ink.opacity(0.18), w: 4 * k)
                         if span == 1 { Text("\(Int((x.left / 60).rounded(.up)))").font(f(15, .semibold)).monospacedDigit() } else { Image(systemName: "timer").font(.system(size: 14 * k, weight: .semibold)) } }.frame(width: (span == 1 ? 43 : 36) * k, height: (span == 1 ? 43 : 36) * k)
                     if span == 3 {
-                        VStack(alignment: .leading, spacing: 0) { Text(VN.clock(x.left)).font(f(18, .semibold)).monospacedDigit(); Text(x.paused != nil ? "Tạm dừng" : x.end != nil ? "Đang chạy" : x.done ? "Xong phiên" : "Tập trung").font(f(11)).foregroundStyle(look.sub) }.frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 0) { Text(VN.clock(x.left)).font(f(18, .semibold)).monospacedDigit(); Text(x.paused != nil ? tr("Tạm dừng", "Paused") : x.end != nil ? tr("Đang chạy", "Running") : x.done ? tr("Xong phiên", "Complete") : tr("Tập trung", "Focus")).font(f(11)).foregroundStyle(look.sub) }.frame(maxWidth: .infinity, alignment: .leading)
                         round(x.end != nil ? "pause.fill" : "play.fill")
                     }
                 }.padding(.horizontal, span == 3 ? 8 * k : 0)
@@ -181,8 +181,8 @@ extension WidgetTile {
             let v = Voice.shared
             HStack(spacing: 8 * k) {
                 VStack(alignment: .leading, spacing: 1 * k) {
-                    if let s = v.since { TimelineView(.periodic(from: s, by: 1)) { x in Text(VN.clock(x.date.timeIntervalSince(s))).font(f(15, .semibold)).monospacedDigit() } } else { Text("Ghi âm").font(f(12.5, .semibold)) }
-                    Text(v.on ? "Đang ghi" : Store.shared.config.voiceSystem ? (Store.shared.config.voiceMic ? "Micro, máy" : "Tiếng máy") : "Micro").font(f(11)).foregroundStyle(look.sub)
+                    if let s = v.since { TimelineView(.periodic(from: s, by: 1)) { x in Text(VN.clock(x.date.timeIntervalSince(s))).font(f(15, .semibold)).monospacedDigit() } } else { Text(tr("Ghi âm", "Audio")).font(f(12.5, .semibold)) }
+                    Text(v.on ? tr("Đang ghi", "Recording") : Store.shared.config.voiceSystem ? (Store.shared.config.voiceMic ? tr("Micro, máy", "Mic + system") : tr("Tiếng máy", "System audio")) : tr("Micro", "Mic")).font(f(11)).foregroundStyle(look.sub)
                 }.fixedSize()
                 Group { if v.on && !v.memos { Bars(levels: Array(v.levels.suffix(16)), color: Theme.rec) } else { Bars(levels: (0..<16).map { 0.16 + 0.12 * sin(Double($0) * 0.9) }, color: v.memos ? Theme.rec : look.ink.opacity(0.35)) } }.frame(maxWidth: .infinity).frame(height: 24 * k)
                 round(v.on ? "stop.fill" : "mic.fill", on: v.on)
@@ -191,26 +191,27 @@ extension WidgetTile {
             let c = Capture.shared
             HStack(spacing: 3 * k) {
                 VStack(alignment: .leading, spacing: 1 * k) {
-                    if let s = c.since { TimelineView(.periodic(from: s, by: 1)) { x in Text(VN.clock(x.date.timeIntervalSince(s))).font(f(15, .semibold)).monospacedDigit() }; Text("Đang quay").font(f(11)).foregroundStyle(look.sub) }
-                    else { Text("Màn hình").font(f(12.5, .semibold)); Text(c.starting ? "Chờ chút" : "Chụp, quay").font(f(11)).foregroundStyle(look.sub) }
+                    if let s = c.since { TimelineView(.periodic(from: s, by: 1)) { x in Text(VN.clock(x.date.timeIntervalSince(s))).font(f(15, .semibold)).monospacedDigit() }; Text(tr("Đang quay", "Recording")).font(f(11)).foregroundStyle(look.sub) }
+                    else { Text(tr("Màn hình", "Screen")).font(f(12.5, .semibold)); Text(c.starting ? tr("Chờ chút", "Preparing") : tr("Chụp, quay", "Capture")).font(f(11)).foregroundStyle(look.sub) }
                 }.minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
                 if c.on { round("stop.fill", on: true) } else { round("rectangle.dashed"); round("camera.fill"); round("record.circle") }
             }.padding(.leading, 9 * k).padding(.trailing, 7 * k)
         case (.pet, 1):
             let p = Pets.shared
-            if let d = p.current { PetPortrait(kind: d.kind, pose: p.mood[d.id] == "Đang ngủ" ? .sleep : .sit, young: 1 - d.growth, size: 40 * k).frame(width: 48 * k, height: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 22 * k)) }
+            if let d = p.current { PetPortrait(kind: d.kind, pose: p.mood[d.id] == .sleeping ? .sleep : .sit, young: 1 - d.growth, size: 40 * k).frame(width: 48 * k, height: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 22 * k)) }
         case (.pet, 3):
             let p = Pets.shared, d = p.current
             HStack(spacing: 6 * k) {
-                if let d { PetPortrait(kind: d.kind, pose: p.mood[d.id] == "Đang ngủ" ? .sleep : .sit, young: 1 - d.growth, size: 44 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
-                two(d?.name ?? "Thú nuôi", d.map { p.mood[$0.id] ?? "" } ?? "Nhận nuôi").frame(maxWidth: .infinity, alignment: .leading)
+                if let d { PetPortrait(kind: d.kind, pose: p.mood[d.id] == .sleeping ? .sleep : .sit, young: 1 - d.growth, size: 44 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
+                two(d?.name ?? tr("Thú nuôi", "Pets"), d.map { p.mood[$0.id]?.title ?? "" } ?? tr("Nhận nuôi", "Adopt")).frame(maxWidth: .infinity, alignment: .leading)
                 if let d { VStack(alignment: .leading, spacing: 5 * k) { meter("fork.knife", d.food); meter("heart.fill", d.joy) }.frame(width: 52 * k) }
             }.padding(.leading, 5 * k).padding(.trailing, 9 * k)
         case (.clipboard, 2):
-            HStack(spacing: 8 * k) { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)); two("Đã chép", "\(Clipboard.shared.clips.count) đoạn") }.padding(.horizontal, 8 * k)
+            let count = Clipboard.shared.clips.count
+            HStack(spacing: 8 * k) { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)); two(tr("Đã chép", "Copied"), tr("\(count) đoạn", count == 1 ? "1 clip" : "\(count) clips")) }.padding(.horizontal, 8 * k)
         case (.clipboard, 3):
             let t = Clipboard.shared.clips.first?.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            HStack(spacing: 9 * k) { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)); Text(t.map { String($0.prefix(80)) } ?? "Chép một đoạn chữ để thấy ở đây").font(f(11.5)).foregroundStyle(t == nil ? look.sub : look.ink).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }.padding(.horizontal, 9 * k)
+            HStack(spacing: 9 * k) { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)); Text(t.map { String($0.prefix(80)) } ?? tr("Chép một đoạn chữ để thấy ở đây", "Copy text to see it here")).font(f(11.5)).foregroundStyle(t == nil ? look.sub : look.ink).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }.padding(.horizontal, 9 * k)
         default: content
         }
     }

@@ -40,7 +40,7 @@ final class BellPanel: NSPanel {
         title = "Dockie"
         let v = BellView(frame: NSRect(x: 0, y: 0, width: w, height: h)); v.tap = { [weak self] in guard let self else { return }; Apps.shared.open(self.path); done(self) }
         v.wantsLayer = true; contentView = v
-        v.setAccessibilityElement(true); v.setAccessibilityRole(.button); v.setAccessibilityLabel("\(Apps.shared.name(path)) có thông báo mới")
+        v.setAccessibilityElement(true); v.setAccessibilityRole(.button); v.setAccessibilityLabel(tr("\(Apps.shared.name(path)) có thông báo mới", "New notification from \(Apps.shared.name(path))"))
         art.frame = CGRect(x: pad, y: -size - 6, width: size, height: size); art.contentsScale = scale
         art.contents = icon.cgImage(forProposedRect: nil, context: nil, hints: nil); if pixel { art.magnificationFilter = .nearest }
         art.minificationFilter = .trilinear; v.layer?.addSublayer(art)

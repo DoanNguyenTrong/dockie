@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor enum Promo {
     static func sample() {
         let w = Weather.shared, st = SystemStats.shared
-        w.temp = 24; w.code = 2; w.hours = (0..<6).map { .init(id: $0, label: "\(9 + $0)h", temp: 24 + Double($0), code: [2, 0, 0, 2, 3, 61][$0], night: false) }; w.days = [.init(id: 0, label: "", lo: 21, hi: 29, code: 2, rain: 0)]
+        w.temp = 24; w.code = 2; w.hours = (0..<6).map { .init(id: $0, label: "\(9 + $0)h", temp: 24 + Double($0), code: [2, 0, 0, 2, 3, 61][$0], night: false) }; w.days = [.init(id: 0, weekday: 1, lo: 21, hi: 29, code: 2, rain: 0)]
         st.cpu = 0.24; st.memUsed = st.memTotal * 0.58; st.diskFree = 54; st.diskTotal = 100; st.history = (0..<40).map { 0.3 + 0.2 * sin(Double($0) * 0.5) + 0.1 * Dockie.hash($0) }
         Music.shared.title = "Mưa hiên"; Music.shared.artist = "Nhạc mẫu"; Music.shared.playing = true; Clipboard.shared.clips = [.init(text: "Họp nhóm thiết kế 9 giờ sáng thứ hai")]
     }

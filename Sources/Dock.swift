@@ -374,33 +374,33 @@ final class DockController: NSObject {
     private func appMenu(_ m: NSMenu, _ path: String) {
         let st = Store.shared, line = { if let l = m.items.last, !l.isSeparatorItem { m.addItem(.separator()) } }
         let options = {
-            let o = NSMenuItem(title: "Tuỳ chọn", action: nil, keyEquivalent: ""), os = NSMenu(); os.autoenablesItems = false
-            if st.ws.apps.contains(path) { os.act("Bỏ khỏi Dock", "pin.slash") { st.ws.apps.removeAll { $0 == path } } } else { os.act("Giữ trong Dock", "pin") { st.ws.apps.append(path) } }
-            os.act("Hiện trong Finder", "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+            let o = NSMenuItem(title: tr("Tuỳ chọn", "Options"), action: nil, keyEquivalent: ""), os = NSMenu(); os.autoenablesItems = false
+            if st.ws.apps.contains(path) { os.act(tr("Bỏ khỏi Dock", "Remove from Dock"), "pin.slash") { st.ws.apps.removeAll { $0 == path } } } else { os.act(tr("Giữ trong Dock", "Keep in Dock"), "pin") { st.ws.apps.append(path) } }
+            os.act(tr("Hiện trong Finder", "Show in Finder"), "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
             o.submenu = os; m.addItem(o)
         }
-        guard let r = Apps.shared.info(path) else { m.act("Mở", nil) { self.launched(path); Apps.shared.open(path) }; line(); options(); return }
+        guard let r = Apps.shared.info(path) else { m.act(tr("Mở", "Open"), nil) { self.launched(path); Apps.shared.open(path) }; line(); options(); return }
         for (t, w) in Apps.shared.windows(r.pid).prefix(12) { m.act(t.count > 48 ? String(t.prefix(47)) + "…" : t, "macwindow") {
             AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse); AXUIElementPerformAction(w, kAXRaiseAction as CFString)
             Apps.shared.app(path)?.activate() } }
         let u = Music.shared
         if u.hasTrack, u.source?.id == Apps.shared.app(path)?.bundleIdentifier {
-            line(); m.act(u.playing ? "Tạm dừng" : "Phát", u.playing ? "pause.fill" : "play.fill") { u.command("playpause") }
-            m.act("Bài tiếp", "forward.end.fill") { u.command("next track") }; m.act("Bài trước", "backward.end.fill") { u.command("previous track") }
+            line(); m.act(u.playing ? tr("Tạm dừng", "Pause") : tr("Phát", "Play"), u.playing ? "pause.fill" : "play.fill") { u.command("playpause") }
+            m.act(tr("Bài tiếp", "Next Track"), "forward.end.fill") { u.command("next track") }; m.act(tr("Bài trước", "Previous Track"), "backward.end.fill") { u.command("previous track") }
         }
         let tops = AppMenu.tops(r.pid)
         if tops.count > 1 { line(); for c in AppMenu.quick(AppMenu.items(tops[1].menu)) { AppMenu.add(c, to: m, path) } }
         if !tops.isEmpty {
-            line(); let i = NSMenuItem(title: "Tất cả lệnh", action: nil, keyEquivalent: ""), all = NSMenu(); all.autoenablesItems = false
+            line(); let i = NSMenuItem(title: tr("Tất cả lệnh", "All Commands"), action: nil, keyEquivalent: ""), all = NSMenu(); all.autoenablesItems = false
             for t in tops { let x = NSMenuItem(title: t.title, action: nil, keyEquivalent: ""); x.submenu = LazyMenu { AppMenu.fill($0, t.menu, path) }; all.addItem(x) }
             i.submenu = all; m.addItem(i)
             if let c = AppMenu.items(tops[0].menu).first(where: AppMenu.isSettings) { AppMenu.add(c, to: m, path) }
-        } else if !AXIsProcessTrusted() { line(); m.act("Cho phép đọc menu của app…", nil) { openPrivacy("Accessibility") } }
+        } else if !AXIsProcessTrusted() { line(); m.act(tr("Cho phép đọc menu của app…", "Allow Access to App Menus…"), nil) { openPrivacy("Accessibility") } }
         line(); options()
         if path != Store.finder {
-            line(); m.act(r.hidden ? "Hiện lại" : "Ẩn", nil) { let a = Apps.shared.app(path); _ = r.hidden ? a?.unhide() : a?.hide() }
-            m.act("Thoát", nil) { Apps.shared.app(path)?.terminate() }
-            let f = m.act("Buộc thoát", nil) { Apps.shared.app(path)?.forceTerminate() }
+            line(); m.act(r.hidden ? tr("Hiện lại", "Show") : tr("Ẩn", "Hide"), nil) { let a = Apps.shared.app(path); _ = r.hidden ? a?.unhide() : a?.hide() }
+            m.act(tr("Thoát", "Quit"), nil) { Apps.shared.app(path)?.terminate() }
+            let f = m.act(tr("Buộc thoát", "Force Quit"), nil) { Apps.shared.app(path)?.forceTerminate() }
             f.isAlternate = true; f.keyEquivalentModifierMask = .option
         }
     }
@@ -411,50 +411,50 @@ final class DockController: NSObject {
         switch s?.item {
         case .app(let path): appMenu(m, path); return m
         case .folder(let p):
-            m.act("Mở trong Finder", "folder") { NSWorkspace.shared.open(URL(fileURLWithPath: p)) }
-            m.act("Bỏ khỏi Dock", "pin.slash") { st.ws.folders.removeAll { $0 == p } }
+            m.act(tr("Mở trong Finder", "Open in Finder"), "folder") { NSWorkspace.shared.open(URL(fileURLWithPath: p)) }
+            m.act(tr("Bỏ khỏi Dock", "Remove from Dock"), "pin.slash") { st.ws.folders.removeAll { $0 == p } }
         case .trash:
-            m.act("Mở Thùng rác", "trash") { NSWorkspace.shared.open(Trash.url) }
-            m.act("Dọn Thùng rác…", "trash.slash") { Trash.shared.emptyAll() }
+            m.act(tr("Mở Thùng rác", "Open Trash"), "trash") { NSWorkspace.shared.open(Trash.url) }
+            m.act(tr("Dọn Thùng rác…", "Empty Trash…"), "trash.slash") { Trash.shared.emptyAll() }
         case .widget(let k):
-            if k == .music { m.act("Bài trước", "backward.end") { Music.shared.command("previous track") }; m.act("Bài tiếp", "forward.end") { Music.shared.command("next track") }; m.addItem(.separator()) }
+            if k == .music { m.act(tr("Bài trước", "Previous Track"), "backward.end") { Music.shared.command("previous track") }; m.act(tr("Bài tiếp", "Next Track"), "forward.end") { Music.shared.command("next track") }; m.addItem(.separator()) }
             if k == .capture {
-                if Capture.shared.on { m.act("Dừng quay", "stop.circle") { Capture.shared.stop() } }
-                else { m.act("Chụp vùng", "rectangle.dashed") { Capture.shared.shot(.region) }; m.act("Chụp cả màn hình", "display") { Capture.shared.shot(.full) }; m.act("Quay vùng", "rectangle.dashed.badge.record") { Capture.shared.record(.region) }; m.act("Quay cả màn hình", "record.circle") { Capture.shared.record(.full) } }
+                if Capture.shared.on { m.act(tr("Dừng quay", "Stop Recording"), "stop.circle") { Capture.shared.stop() } }
+                else { m.act(tr("Chụp vùng", "Capture Selection"), "rectangle.dashed") { Capture.shared.shot(.region) }; m.act(tr("Chụp cả màn hình", "Capture Full Screen"), "display") { Capture.shared.shot(.full) }; m.act(tr("Quay vùng", "Record Selection"), "rectangle.dashed.badge.record") { Capture.shared.record(.region) }; m.act(tr("Quay cả màn hình", "Record Full Screen"), "record.circle") { Capture.shared.record(.full) } }
                 m.addItem(.separator())
             }
-            if k == .pet, !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? "Hiện thú" : "Ẩn thú", Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
-            if k == .voice { m.act(Voice.shared.on ? "Dừng ghi âm" : "Bắt đầu ghi âm", "mic") { Voice.shared.toggle() }; m.addItem(.separator()) }
+            if k == .pet, !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show Pets") : tr("Ẩn thú", "Hide Pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
+            if k == .voice { m.act(Voice.shared.on ? tr("Dừng ghi âm", "Stop Recording") : tr("Bắt đầu ghi âm", "Start Recording"), "mic") { Voice.shared.toggle() }; m.addItem(.separator()) }
             if let i = st.ws.widgets.firstIndex(of: k) {
-                if i > 0 { m.act("Dời sang trái", "arrow.left") { st.ws.widgets.swapAt(i, i - 1) } }
-                if i < st.ws.widgets.count - 1 { m.act("Dời sang phải", "arrow.right") { st.ws.widgets.swapAt(i, i + 1) } }
+                if i > 0 { m.act(tr("Dời sang trái", "Move Left"), "arrow.left") { st.ws.widgets.swapAt(i, i - 1) } }
+                if i < st.ws.widgets.count - 1 { m.act(tr("Dời sang phải", "Move Right"), "arrow.right") { st.ws.widgets.swapAt(i, i + 1) } }
             }
-            let z = NSMenuItem(title: "Cỡ", action: nil, keyEquivalent: ""), zs = NSMenu()
-            for n in k.sizes { zs.act("\(n)×1, \(k.note(n).prefix(1).lowercased() + k.note(n).dropFirst())", nil) { st.ws.setSpan(k, n) }.state = st.ws.span(k) == n ? .on : .off }
+            let z = NSMenuItem(title: tr("Cỡ", "Size"), action: nil, keyEquivalent: ""), zs = NSMenu()
+            for n in k.sizes { zs.act("\(n)×1, \(k.note(n))", nil) { st.ws.setSpan(k, n) }.state = st.ws.span(k) == n ? .on : .off }
             z.submenu = zs; z.image = NSImage(systemSymbolName: "square.grid.3x1.below.line.grid.1x2", accessibilityDescription: nil) ?? NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil); m.addItem(z)
-            m.act("Bỏ tiện ích", "minus.circle") { st.ws.widgets.removeAll { $0 == k } }
+            m.act(tr("Bỏ tiện ích", "Remove Widget"), "minus.circle") { st.ws.widgets.removeAll { $0 == k } }
         default:
-            m.act("Sắp xếp tiện ích…", "square.grid.2x2") { AppDelegate.shared.openSettings(.widgets) }
-            let w = NSMenuItem(title: "Thêm tiện ích", action: nil, keyEquivalent: ""); let sub = NSMenu()
+            m.act(tr("Sắp xếp tiện ích…", "Arrange Widgets…"), "square.grid.2x2") { AppDelegate.shared.openSettings(.widgets) }
+            let w = NSMenuItem(title: tr("Thêm tiện ích", "Add Widget"), action: nil, keyEquivalent: ""); let sub = NSMenu()
             for k in WidgetKind.allCases where !st.ws.widgets.contains(k) { sub.act(k.title, k.symbol) { st.ws.widgets.append(k) } }
             w.submenu = sub; w.image = NSImage(systemSymbolName: "plus.square", accessibilityDescription: nil); w.isEnabled = !sub.items.isEmpty; m.addItem(w)
-            if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? "Hiện thú" : "Ẩn thú", Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() } }
-            let h = NSMenuItem(title: "Khi có cửa sổ che", action: nil, keyEquivalent: ""); let hs = NSMenu()
+            if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show Pets") : tr("Ẩn thú", "Hide Pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() } }
+            let h = NSMenuItem(title: tr("Khi có cửa sổ che", "Dock Visibility"), action: nil, keyEquivalent: ""); let hs = NSMenu()
             for x in HideMode.allCases { hs.act(x.title, nil) { st.config.hideMode = x }.state = st.config.hideMode == x ? .on : .off }
             h.submenu = hs; h.image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: nil); m.addItem(h)
         }
         if s == nil || s?.item == .workspace || { if case .sep = s?.item { return true }; return false }() {
-            let g = NSMenuItem(title: "Giao diện", action: nil, keyEquivalent: ""); let gs = NSMenu()
+            let g = NSMenuItem(title: tr("Giao diện", "Appearance"), action: nil, keyEquivalent: ""); let gs = NSMenu()
             for x in ThemeGroup.allCases {
                 if x == .nen { gs.addItem(.separator()) }
-                let i = NSMenuItem(title: x.rawValue, action: nil, keyEquivalent: ""), sub = NSMenu(); gs.addItem(i); i.submenu = sub
+                let i = NSMenuItem(title: x.title, action: nil, keyEquivalent: ""), sub = NSMenu(); gs.addItem(i); i.submenu = sub
                 i.state = x.ids.contains(st.config.theme) ? .on : .off
                 for t in x.ids { sub.act(Theme.all[t]!.name, nil) { st.config.theme = t }.state = st.config.theme == t ? .on : .off }
             }
             g.submenu = gs; g.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil); m.addItem(g)
         }
         m.addItem(.separator())
-        m.act("Cài đặt Dockie…", "gearshape") { AppDelegate.shared.openSettings() }
+        m.act(tr("Cài đặt Dockie…", "Dockie Settings…"), "gearshape") { AppDelegate.shared.openSettings() }
         return m
     }
 
@@ -462,10 +462,10 @@ final class DockController: NSObject {
 
     func petMenu(_ a: PetActor) -> NSMenu {
         let m = NSMenu(), p = Pets.shared, d = p.data(a.id); m.autoenablesItems = false
-        m.act("Cho \(d?.name ?? "") ăn \(a.kind.food)", "fork.knife") { p.feed(a.id) }; let g = NSMenuItem(title: "Chơi", action: nil, keyEquivalent: ""), gs = NSMenu(); for q in PlayKind.menu { gs.act(q.title, q.symbol) { p.play(a.id, q) } }; g.submenu = gs; g.image = NSImage(systemSymbolName: "tennisball", accessibilityDescription: nil); m.addItem(g); m.act("Vuốt ve", "hand.raised") { p.stroke(a.id) }
-        m.act(a.act == .sleep ? "Gọi dậy" : "Cho ngủ", "moon") { p.nap(a.id) }; m.addItem(.separator())
-        m.act("Xem \(d?.name ?? "")…", "pawprint") { p.selected = a.id; AppDelegate.shared.show(.pet, key: true) }
-        m.act("Ẩn thú", "eye.slash") { p.hidden = true }
+        m.act(tr("Cho \(d?.name ?? "") ăn \(a.kind.food)", "Feed \(d?.name ?? "") \(a.kind.food)"), "fork.knife") { p.feed(a.id) }; let g = NSMenuItem(title: tr("Chơi", "Play"), action: nil, keyEquivalent: ""), gs = NSMenu(); for q in PlayKind.menu { gs.act(q.title, q.symbol) { p.play(a.id, q) } }; g.submenu = gs; g.image = NSImage(systemSymbolName: "tennisball", accessibilityDescription: nil); m.addItem(g); m.act(tr("Vuốt ve", "Pet"), "hand.raised") { p.stroke(a.id) }
+        m.act(a.act == .sleep ? tr("Gọi dậy", "Wake Up") : tr("Cho ngủ", "Nap"), "moon") { p.nap(a.id) }; m.addItem(.separator())
+        m.act(tr("Xem \(d?.name ?? "")…", "View \(d?.name ?? "")…"), "pawprint") { p.selected = a.id; AppDelegate.shared.show(.pet, key: true) }
+        m.act(tr("Ẩn thú", "Hide Pets"), "eye.slash") { p.hidden = true }
         return m
     }
     func hold(_ a: PetActor, _ q: CGPoint) {

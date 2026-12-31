@@ -90,10 +90,10 @@ struct DockView: View {
                 Image(nsImage: th.pixel ? Apps.shared.pixelated(Apps.shared.icon(a.path)) : Apps.shared.icon(a.path)).resizable().interpolation(th.pixel ? .none : .high)
                     .frame(width: a.size, height: a.size).shadow(color: .black.opacity(a.mode == .held ? 0.35 : 0.2), radius: a.mode == .held ? 9 : 4, y: a.mode == .held ? 6 : 2)
                     .rotationEffect(.degrees(a.tilt)).opacity(a.alpha * (state.drag?.off == true ? 0.6 : 1)).position(x: a.x, y: H - a.y)
-                if state.drag?.off == true { Label1(text: "Bỏ khỏi Dock").fixedSize().position(x: a.x, y: H - a.y - a.size / 2 - 20) }
+                if state.drag?.off == true { Label1(text: tr("Bỏ khỏi Dock", "Remove from Dock")).fixedSize().position(x: a.x, y: H - a.y - a.size / 2 - 20) }
             } else if let d = state.drag {        // máy bật Giảm chuyển động
                 VStack(spacing: 6) {
-                    if d.off { Label1(text: "Bỏ khỏi Dock") }
+                    if d.off { Label1(text: tr("Bỏ khỏi Dock", "Remove from Dock")) }
                     Image(nsImage: Apps.shared.icon(d.path)).resizable().frame(width: 58, height: 58).opacity(d.off ? 0.6 : 1)
                 }.fixedSize().position(x: d.at.x, y: H - d.at.y - (d.off ? 14 : 0))
             } else if let h = state.hovered, !state.quiet, let s = state.slots.first(where: { $0.id == h }), let t = label(s.item) {
@@ -105,8 +105,8 @@ struct DockView: View {
         switch i {
         case .app(let p): Store.shared.config.showLabels ? Apps.shared.name(p) : nil
         case .folder(let p): Store.shared.config.showLabels ? Apps.shared.name(p) : nil
-        case .trash: Store.shared.config.showLabels ? "Thùng rác" : nil
-        case .workspace: Store.shared.ws.name
+        case .trash: Store.shared.config.showLabels ? tr("Thùng rác", "Trash") : nil
+        case .workspace: Store.shared.ws.displayName
         default: nil
         }
     }
@@ -117,7 +117,7 @@ struct PetName: View {
     var state: DockState
     var body: some View {
         let _ = state.frame
-        if let id = state.petHover, let a = Pets.shared.actor(id), let d = Pets.shared.data(id) { Label1(text: "\(d.name): \((Pets.shared.mood[id] ?? "").lowercased())").fixedSize().position(x: a.x, y: DockController.windowH - a.ground - a.y - 62 * Pets.shared.scale(a, state.k)) }
+        if let id = state.petHover, let a = Pets.shared.actor(id), let d = Pets.shared.data(id) { Label1(text: "\(d.name): \((Pets.shared.mood[id]?.title ?? "").lowercased())").fixedSize().position(x: a.x, y: DockController.windowH - a.ground - a.y - 62 * Pets.shared.scale(a, state.k)) }
     }
 }
 
@@ -230,8 +230,8 @@ struct WidgetTile: View {
             HStack(spacing: 8 * k) {
                 ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k)
                 VStack(alignment: .leading, spacing: 1 * k) {
-                    Text(m.hasTrack ? m.title : "Nhạc").font(f(12.5, .semibold))
-                    Text(m.hasTrack ? m.artist : "Chưa phát").font(f(11)).foregroundStyle(look.sub)
+                    Text(m.hasTrack ? m.title : tr("Nhạc", "Music")).font(f(12.5, .semibold))
+                    Text(m.hasTrack ? m.artist : tr("Chưa phát", "Not Playing")).font(f(11)).foregroundStyle(look.sub)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: m.playing ? "pause.fill" : "play.fill").font(.system(size: 14 * k)).frame(width: 22 * k)
                     .contentTransition(.symbolEffect(.replace))
@@ -245,9 +245,9 @@ struct WidgetTile: View {
                         Text("\(c.day!)").font(f(21, .semibold)).monospacedDigit()
                     }.frame(width: 32 * k)
                     VStack(alignment: .leading, spacing: 1 * k) {
-                        if a.status != .fullAccess { let l = Agenda.lunarDay(t.date); Text("Âm lịch").font(f(12.5, .semibold)); Text("\(l.day) tháng \(l.month)").font(f(11)).foregroundStyle(look.sub) }
+                        if a.status != .fullAccess { let l = Agenda.lunarDay(t.date); Text(tr("Âm lịch", "Lunar Calendar")).font(f(12.5, .semibold)); Text(tr("\(l.day) tháng \(l.month)", "Month \(l.month), day \(l.day)")).font(f(11)).foregroundStyle(look.sub) }
                         else if let n = a.next { Text(n.title).font(f(12.5, .semibold)); Text(VN.when(n)).font(f(11)).foregroundStyle(look.sub) }
-                        else { Text("Không có lịch").font(f(12.5, .semibold)); Text("14 ngày tới trống").font(f(11)).foregroundStyle(look.sub) }
+                        else { Text(tr("Không có lịch", "No Events")).font(f(12.5, .semibold)); Text(tr("14 ngày tới trống", "Next 14 days free")).font(f(11)).foregroundStyle(look.sub) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.padding(.horizontal, 9 * k)
             }
@@ -256,7 +256,7 @@ struct WidgetTile: View {
                 let c = Calendar.current.dateComponents([.day, .month, .weekday], from: t.date)
                 VStack(spacing: 0) {
                     Text(VN.time(t.date)).font(f(22, .semibold)).monospacedDigit()
-                    Text("\(VN.weekday(c.weekday!)), \(c.day!)/\(c.month!)").font(f(11)).foregroundStyle(look.sub)
+                    Text(tr("\(VN.weekday(c.weekday!)), \(c.day!)/\(c.month!)", "\(VN.weekday(c.weekday!)), \(VN.shortMonth(c.month!)) \(c.day!)")).font(f(11)).foregroundStyle(look.sub)
                 }
             }
         case .weather:
@@ -266,7 +266,7 @@ struct WidgetTile: View {
                     Image(systemName: Weather.symbol(w.code, w.night)).symbolRenderingMode(sky).font(.system(size: 16 * k))
                     Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(f(20, .semibold)).monospacedDigit()
                 }
-                Text(w.failed ? "Mất kết nối" : w.temp == nil ? "Đang tải" : Weather.text(w.code)).font(f(11)).foregroundStyle(look.sub)
+                Text(w.failed ? tr("Mất kết nối", "Offline") : w.temp == nil ? tr("Đang tải", "Loading") : Weather.text(w.code)).font(f(11)).foregroundStyle(look.sub)
             }.padding(.horizontal, 6 * k)
         case .system:
             let s = SystemStats.shared
@@ -278,20 +278,20 @@ struct WidgetTile: View {
                 let x = Focus.shared
                 VStack(spacing: 0) {
                     Text(VN.clock(x.left)).font(f(20, .semibold)).monospacedDigit()
-                    Text(x.paused != nil ? "Tạm dừng" : x.end != nil ? "Đang chạy" : x.done ? "Xong phiên" : "Tập trung").font(f(11)).foregroundStyle(x.end != nil || x.done ? hot : look.sub)
+                    Text(x.paused != nil ? tr("Tạm dừng", "Paused") : x.end != nil ? tr("Đang chạy", "Running") : x.done ? tr("Xong phiên", "Complete") : tr("Tập trung", "Focus")).font(f(11)).foregroundStyle(x.end != nil || x.done ? hot : look.sub)
                 }
             }
         case .voice:
             let v = Voice.shared
-            action(v.since, "Ghi âm", "Micro", "Đang ghi", v.on ? "stop.fill" : "mic.fill", v.on)
+            action(v.since, tr("Ghi âm", "Audio"), tr("Micro", "Mic"), tr("Đang ghi", "Recording"), v.on ? "stop.fill" : "mic.fill", v.on)
         case .capture:
             let c = Capture.shared
-            action(c.since, "Màn hình", c.starting ? "Chờ chút" : "Chụp, quay", "Đang quay", c.on ? "stop.fill" : "camera.fill", c.on)
+            action(c.since, tr("Màn hình", "Screen"), c.starting ? tr("Chờ chút", "Preparing") : tr("Chụp, quay", "Capture"), tr("Đang quay", "Recording"), c.on ? "stop.fill" : "camera.fill", c.on)
         case .pet:
             let p = Pets.shared, d = p.current
             HStack(spacing: 3 * k) {
-                if let d { PetPortrait(kind: d.kind, pose: p.mood[d.id] == "Đang ngủ" ? .sleep : .sit, young: 1 - d.growth, size: 42 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
-                VStack(alignment: .leading, spacing: 1 * k) { Text(d?.name ?? "Thú nuôi").font(f(12.5, .semibold)); Text(d.map { p.mood[$0.id] ?? "" } ?? "Nhận nuôi").font(f(11)).foregroundStyle(look.sub) }.frame(maxWidth: .infinity, alignment: .leading).minimumScaleFactor(0.7)
+                if let d { PetPortrait(kind: d.kind, pose: p.mood[d.id] == .sleeping ? .sleep : .sit, young: 1 - d.growth, size: 42 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
+                VStack(alignment: .leading, spacing: 1 * k) { Text(d?.name ?? tr("Thú nuôi", "Pets")).font(f(12.5, .semibold)); Text(d.map { p.mood[$0.id]?.title ?? "" } ?? tr("Nhận nuôi", "Adopt")).font(f(11)).foregroundStyle(look.sub) }.frame(maxWidth: .infinity, alignment: .leading).minimumScaleFactor(0.7)
             }.padding(.horizontal, 5 * k)
         case .clipboard:
             VStack(spacing: 2 * k) {
@@ -304,7 +304,7 @@ struct WidgetTile: View {
         HStack(spacing: 4 * k) {
             VStack(alignment: .leading, spacing: 1 * k) {
                 if let since { TimelineView(.periodic(from: since, by: 1)) { x in Text(VN.clock(x.date.timeIntervalSince(since))).font(f(15, .semibold)).monospacedDigit() } } else { Text(t).font(f(12.5, .semibold)) }
-                if since != nil, icon == "stop.fill", t == "Ghi âm" { Bars(levels: Array(Voice.shared.levels.suffix(14)), color: Theme.rec).frame(height: 13 * k) }
+                if since != nil, kind == .voice { Bars(levels: Array(Voice.shared.levels.suffix(14)), color: Theme.rec).frame(height: 13 * k) }
                 else { Text(since == nil ? sub : live).font(f(11)).foregroundStyle(look.sub) }
             }.frame(maxWidth: .infinity, alignment: .leading).minimumScaleFactor(0.75)
             Image(systemName: icon).font(.system(size: 12 * k, weight: .semibold)).foregroundStyle(on ? .white : look.ink)

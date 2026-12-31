@@ -47,7 +47,7 @@ enum AppMenu {
     static func fill(_ m: NSMenu, _ menu: AXUIElement, _ path: String) {
         for c in items(menu) { add(c, to: m, path) }
         if m.items.last?.isSeparatorItem == true { m.removeItem(at: m.items.count - 1) }
-        if m.items.isEmpty { m.act("Không có mục nào", nil) {}.isEnabled = false }
+        if m.items.isEmpty { m.act(tr("Không có mục nào", "No Items"), nil) {}.isEnabled = false }
     }
 }
 
