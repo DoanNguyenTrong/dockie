@@ -1,23 +1,27 @@
+![Dock Studio, miễn phí cho máy Mac](docs/01-gioi-thieu.png)
+
 # Dock Studio
 
 Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện ích và cả thú nuôi. Hoàn toàn miễn phí.
 
 **[Tải Dock Studio](https://github.com/kiichingo/dock-studio/releases/latest)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
+![Mười giao diện lịch sử Việt Nam](docs/09-lich-su.png)
+
 ![Dock Studio đang chạy với năm giao diện](docs/dock-studio.gif)
 
 | | | |
 |---|---|---|
-| ![Giới thiệu](docs/01-gioi-thieu.png) | ![Thành phố](docs/02-thanh-pho.png) | ![Nhập vai](docs/03-nhap-vai.png) |
+| ![Kéo thả](docs/06-keo-tha.png) | ![Thành phố](docs/02-thanh-pho.png) | ![Nhập vai](docs/03-nhap-vai.png) |
 | ![Các bộ khác](docs/04-chat-viet.png) | ![Tiện ích](docs/05-tien-ich.png) | ![Thú nuôi](docs/07-thu-nuoi.png) |
 
 ## Có gì trong app
 
-- **34 giao diện.** Hà Nội, Sài Gòn, Điện Biên Phủ, Huế, Đà Lạt, Cầu Rồng, Tết, sơn mài, gạch bông, Cyberpunk, Đế chế, khủng long, không gian, và các bản kính tối giản.
+- **44 giao diện.** Mười trang sử Việt từ Lạc Long Quân, trống đồng, Âu Lạc, Bạch Đằng tới Chăm Pa và triều Nguyễn. Rồi Hà Nội, Sài Gòn, Điện Biên Phủ, Huế, Đà Lạt, Cầu Rồng, Tết, sơn mài, gạch bông, Cyberpunk, Đế chế, khủng long, không gian, và các bản kính tối giản.
 - **10 tiện ích trên dock.** Bài đang phát từ Spotify, Apple Music, YouTube, SoundCloud và các trình phát khác, lịch kèm âm lịch, đồng hồ, thời tiết, tình trạng máy, hẹn giờ tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, thú nuôi.
 - **Menu theo từng app.** Bấm chuột phải là có lệnh của chính app đó: cửa sổ mới, tab mới, mở gần đây và cả thanh menu.
 - **8 bạn thú.** Nuôi được ba con một lúc, sáu trò để chơi cùng.
-- Kéo thả để thêm, đổi chỗ, bỏ tiện ích. Dock luôn hiện, tự ẩn, hoặc né cửa sổ. Cửa sổ nằm được giữa phong cảnh và thú.
+- Kéo thả để thêm, đổi chỗ, bỏ app và tiện ích, các biểu tượng trượt nhường chỗ cho nhau. Dock luôn hiện, tự ẩn, hoặc né cửa sổ. Cửa sổ nằm được giữa phong cảnh và thú.
 
 ## Cài đặt
 

@@ -308,7 +308,7 @@ extension Backdrop {
                 default: l.fill(SVG.path("M-10 2 C-10 -5 -3 -7 3 -5 L12 -1.4 L12 1 L3 1.4 L10 3.4 L9.4 5 L-2 5 C-6 5.4 -10 5 -10 2 Z"), with: .color(bone)); l.fill(oval(-3.4, -1.8, 1.9, 1.8), with: .color(ink)); l.fill(oval(3, -2, 1.4, 0.8), with: .color(ink)); for j in 0..<5 { l.fill(poly([(3.4 + Double(j) * 1.7, 1), (4.6 + Double(j) * 1.7, 1), (4 + Double(j) * 1.7, 2.7)]), with: .color(bone)) } } }; x += (95 + 80 * r.next()) * k; n += 1 }
         case .khonggian:
             g.fill(all, with: v([0x2A2560, 0x171540, 0x0B0A24], s)); g.drawLayer { g in g.addFilter(.blur(radius: 13 * k)); for i in 0..<60 { let z = (26 + 60 * r.next()) * k; g.fill(oval(r.next() * W, r.next() * H, z * 1.8, z * 0.42), with: .color(Color(hex: [0x7A4AD8, 0x2A6ED0, 0xD0488E, 0x3AA0C0][i % 4], 0.3))) } }; dots(1100, [0xFFFFFF, 0xBFD8FF, 0xFFE6B8], 0.3, 1.05, 0.75)
-        default: break
+        default: history(g, s, &r)
         }
     }
 }

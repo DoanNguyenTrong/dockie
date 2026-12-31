@@ -4,16 +4,18 @@ enum ThemeID: String, Codable, CaseIterable, Identifiable {
     case kinh, kinhtrong, suong, muc, quang, phienda, khay, gachbong, sonmai, suongmai, daytoc, thanchi, dan
     case ben, sapa, beca, tau, caphe, caurong, phoco, donglua, giangsinh, saigonmua, tet
     case hanoi, saigon, dienbien, hue, dalat, cyberpunk, deche, thaonguyen, khunglong, khonggian
+    case laclong, trongdong, giong, aulac, haibatrung, bachdang, thanglong, champa, quangtrung, trieunguyen
     var id: String { rawValue }
 }
 
 /// Nhóm giao diện theo chủ đề, dùng chung cho Cài đặt và menu chuột phải.
 enum ThemeGroup: String, CaseIterable, Identifiable {
-    case diadiem = "Địa điểm", thiennhien = "Thiên nhiên", doithuong = "Đời thường", letet = "Lễ Tết", pixel = "Pixel", thegioi = "Thế giới khác", nen = "Nền đơn giản", chatlieu = "Chất liệu"
+    case diadiem = "Địa điểm", lichsu = "Lịch sử Việt Nam", thiennhien = "Thiên nhiên", doithuong = "Đời thường", letet = "Lễ Tết", pixel = "Pixel", thegioi = "Thế giới khác", nen = "Nền đơn giản", chatlieu = "Chất liệu"
     var id: String { rawValue }
     var ids: [ThemeID] {
         switch self {
         case .diadiem: [.hanoi, .sapa, .dienbien, .hue, .caurong, .dalat, .saigon, .saigonmua]      // từ Bắc vào Nam
+        case .lichsu: [.laclong, .trongdong, .giong, .aulac, .haibatrung, .bachdang, .thanglong, .champa, .quangtrung, .trieunguyen]      // theo dòng thời gian
         case .thiennhien: [.ben, .beca, .suongmai, .thaonguyen]
         case .doithuong: [.caphe, .tau]
         case .letet: [.tet, .giangsinh]
@@ -58,7 +60,7 @@ struct Theme {
     /// Màu nhấn dùng trên thẻ tiện ích, nơi nền có thể khác hẳn nền dock.
     var tileAccent: Color {
         switch id {
-        case .caphe: Color(hex: 0xB04F22); case .gachbong: Color(hex: 0xB9482E); case .giangsinh: Color(hex: 0xB4222F); case .phienda: Color(hex: 0xFF9D72)
+        case .caphe: Color(hex: 0xB04F22); case .gachbong: Color(hex: 0xB9482E); case .giangsinh: Color(hex: 0xB4222F); case .phienda: Color(hex: 0xFF9D72); case .trieunguyen: Color(hex: 0xFFD96A)
         case .khay, .tet: .clear
         default: accent }
     }
@@ -156,6 +158,26 @@ struct Theme {
               tile: t(0x2E2019, 0.82, 0xFFF8E6, 0xDCC8AA, 0xB8F06A, 0.22), radius: 16, tileRadius: 10, panel: h(0x3E2C22, 0.96), live: true),
         Theme(id: .khonggian, name: "Không gian", note: "Căn cứ mặt trăng, tên lửa cất cánh", scene: true, ink: h(0xF2F1FF), accent: h(0x8FD0FF), separator: .white.opacity(0.25),
               tile: t(0x0E0C2C, 0.76, 0xF4F3FF, 0xB8B6DC, 0x8FD0FF, 0.22), radius: 20, tileRadius: 12, panel: h(0x1A1744, 0.96), live: true),
+        Theme(id: .laclong, name: "Lạc Long Quân", note: "Rồng biển, bọc trăm trứng, chim Lạc", scene: true, ink: h(0xF0FFFB), accent: h(0xFFD98A), separator: h(0xBFF4E8, 0.4),
+              tile: t(0x0C3A4E, 0.8, 0xF0FFFB, 0xBCDDDC, 0xBFF4E8, 0.22), radius: 20, tileRadius: 12, panel: h(0x14506A, 0.96), live: true),
+        Theme(id: .trongdong, name: "Trống đồng", note: "Mặt trống Ngọc Lũ, chim Lạc, thuyền chiến", scene: true, ink: h(0xFFEFC4), accent: h(0xFFD98A), separator: h(0xF6D48A, 0.5),
+              tile: t(0x2E2412, 0.86, 0xFFEFC4, 0xD8BE8A, 0xF6D48A, 0.45), radius: 10, tileRadius: 6, panel: h(0x46361C, 0.97), live: true),
+        Theme(id: .giong, name: "Thánh Gióng", note: "Ngựa sắt phun lửa, tre đằng ngà", scene: true, ink: h(0xFFFBE0), accent: h(0xFFDB5A), separator: h(0xFFF0A8, 0.4),
+              tile: t(0x2A3414, 0.86, 0xFFFBE0, 0xD6DAAA, 0xFFE68A, 0.28), radius: 14, tileRadius: 8, panel: h(0x364420, 0.97), live: true),
+        Theme(id: .aulac, name: "Âu Lạc", note: "Thành Cổ Loa, nỏ thần, rùa vàng", scene: true, ink: h(0xFFF2DC), accent: h(0xFFC96A), separator: h(0xFFDCA8, 0.4),
+              tile: t(0x3A1E12, 0.84, 0xFFF2DC, 0xE0BE9A, 0xF0C080, 0.3), radius: 10, tileRadius: 6, panel: h(0x4E2C1C, 0.97), live: true),
+        Theme(id: .haibatrung, name: "Hai Bà Trưng", note: "Cưỡi voi ra trận, cờ và trống đồng", scene: true, ink: h(0xFFF2E0), accent: h(0xFFCF6A), separator: h(0xFFD27A, 0.45),
+              tile: t(0x3E1230, 0.82, 0xFFF2E4, 0xE2B8C4, 0xFFD27A, 0.34), radius: 16, tileRadius: 10, panel: h(0x55203E, 0.97), live: true),
+        Theme(id: .bachdang, name: "Bạch Đằng", note: "Bãi cọc nhô lên khi triều rút", scene: true, ink: h(0xF0FBF8), accent: h(0xFFC46A), separator: h(0xCFE4E0, 0.35),
+              tile: t(0x0C2834, 0.84, 0xF0FBF8, 0xB4CED0, 0xCFE4E0, 0.22), radius: 14, tileRadius: 9, panel: h(0x163E4C, 0.96), live: true),
+        Theme(id: .thanglong, name: "Thăng Long", note: "Rồng vàng bay lên, chùa Một Cột", scene: true, ink: h(0xFBFFF4), accent: h(0xFFE48A), separator: h(0xF6FFE8, 0.42),
+              tile: t(0x143E38, 0.8, 0xFBFFF4, 0xC8E2D2, 0xFFE9A0, 0.28), radius: 18, tileRadius: 11, panel: h(0x20584E, 0.96), live: true),
+        Theme(id: .champa, name: "Chăm Pa", note: "Tháp Po Klong Garai, vũ nữ Apsara", scene: true, ink: h(0xFFF1DE), accent: h(0xFFD27A), separator: h(0xFFD09A, 0.42),
+              tile: t(0x3E1810, 0.84, 0xFFF1DE, 0xE8BEA0, 0xFFD09A, 0.3), radius: 12, tileRadius: 7, panel: h(0x582618, 0.97), live: true),
+        Theme(id: .quangtrung, name: "Quang Trung", note: "Tượng binh, cờ đào, lửa Ngọc Hồi", scene: true, ink: h(0xFFEEDC), accent: h(0xFFC04A), separator: h(0xFFB05A, 0.45),
+              tile: t(0x2A0E18, 0.84, 0xFFF0E0, 0xE4B4A8, 0xFFB05A, 0.34), radius: 12, tileRadius: 8, panel: h(0x451828, 0.97), live: true),
+        Theme(id: .trieunguyen, name: "Triều Nguyễn", note: "Điện Thái Hoà, bá quan chầu vua", scene: true, ink: h(0x5E1410), accent: h(0xB3261E), separator: h(0x8A1E18, 0.4),
+              tile: t(0x8E1E1A, 0.94, 0xFFF0C0, 0xF2CB8A, 0xFFDC7A, 0.75), radius: 14, tileRadius: 8, scheme: .light, panel: h(0xFBEFD2, 0.97), onAccent: .white, live: true),
     ]
     static let all: [ThemeID: Theme] = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
     static let featured: [ThemeID] = [.ben, .kinh, .beca, .caphe, .phoco, .tet]

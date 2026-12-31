@@ -227,29 +227,15 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox } }
 
 // MARK: - Vẽ trên dock
 
-/// Một con thú. PetActor là đối tượng dùng chung nên SwiftUI không biết nó đã đổi: số khung hình phải đi vào tận lệnh vẽ,
+/// Vẽ thú. PetActor là đối tượng dùng chung nên SwiftUI không biết nó đã đổi: DockLive phải đưa số khung hình vào tận lệnh vẽ,
 /// nếu không hình đứng khựng rồi nhảy sang chỗ mới.
-struct PetSprite: View {
-    var a: PetActor, frame: Int, z: Double, x: Double, up: Double
+enum PetLayer {
     static var draws = 0        // để bài tự kiểm tra đếm số lần vẽ thật
-    var body: some View {
-        let W = 200 * z, HH = 118 * z, z = z, a = a, n = frame
-        Canvas { g, _ in
-            _ = n; Self.draws &+= 1
-            if a.sink > 0.001 { g.clip(to: box(0, 0, W, HH - 14 * z)) }        // thụt xuống sau mép dock
-            g.translateBy(x: W / 2, y: HH - 14 * z + 58 * z * a.sink); g.scaleBy(x: z, y: z); PetLayer.paint(g, a, z)
-        }.frame(width: W, height: HH).offset(x: x - W / 2, y: DockController.windowH - up - HH + 14 * z)
-    }
-}
-struct PetLayer: View {
-    var state: DockState
-    var body: some View {
-        let n = state.frame, p = Pets.shared, H = DockController.windowH, k = state.k
-        return ZStack(alignment: .topLeading) {
-            if Store.shared.config.theme == .ben, !p.actors.isEmpty, !p.hidden { Pier(w: state.total, k: k).equatable().frame(width: max(1, state.total), height: 24 * k).offset(x: state.x0, y: H - DockController.margin - state.height - 8 * k) }
-            ForEach(p.hidden ? [] : p.actors) { a in PetSprite(a: a, frame: n, z: p.scale(a, k), x: a.x, up: a.ground + a.y) }
-            if let g = p.game, !p.hidden { ToyLayer(g: g, ground: p.actor(g.lead)?.ground ?? p.ground(state), k: k) }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).allowsHitTesting(false)
+    /// Vẽ một con thú vào khung của cả dock, gốc toạ độ ở góc trên trái cửa sổ dock.
+    static func draw(_ c: GraphicsContext, _ a: PetActor, _ z: Double) {
+        var g = c; let foot = DockController.windowH - a.ground - a.y
+        g.clip(to: box(a.x - 100 * z, foot - 104 * z, 200 * z, a.sink > 0.001 ? 104 * z : 118 * z))        // thụt xuống sau mép dock
+        g.translateBy(x: a.x, y: foot + 58 * z * a.sink); g.scaleBy(x: z, y: z); paint(g, a, z)
     }
     static func paint(_ g: GraphicsContext, _ a: PetActor, _ z: Double) {
         let d = Pets.shared.data(a.id), dir = a.turn

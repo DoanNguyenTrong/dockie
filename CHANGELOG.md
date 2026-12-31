@@ -2,6 +2,33 @@
 
 Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/kiichingo/dock-studio/releases).
 
+## 1.1 (31/12/2026)
+
+**Lịch sử Việt Nam**
+
+Nhóm giao diện mới gồm 10 cảnh, xếp theo dòng thời gian. Chọn trong Cài đặt, mục Giao diện.
+
+- Lạc Long Quân: rồng biển, bọc trăm trứng, năm mươi con theo cha xuống biển, năm mươi con theo mẹ lên núi.
+- Trống đồng: mặt trống có ngôi sao 14 cánh nhô lên như mặt trời, chim Lạc, thuyền chiến, người múa đội mũ lông chim.
+- Thánh Gióng: ngựa sắt phun lửa, roi tre, bụi tre đằng ngà.
+- Âu Lạc: thành Cổ Loa ba vòng luỹ, nỏ thần bắn từng loạt tên, rùa vàng Kim Quy.
+- Hai Bà Trưng: hai bà cưỡi voi ra trận giữa cờ và trống.
+- Bạch Đằng: nước sông lên xuống, lúc triều rút thì bãi cọc nhô lên, thuyền giặc nghiêng và bốc cháy.
+- Thăng Long: rồng vàng thời Lý, chùa Một Cột, tháp Báo Thiên.
+- Chăm Pa: tháp theo mẫu Po Klong Garai, vũ nữ Apsara, trống ghi năng, đoàn rước lễ Katê.
+- Quang Trung: tượng binh, cờ đào, ván rơm và hoả hổ đánh đồn Ngọc Hồi.
+- Triều Nguyễn: điện Thái Hoà, vua ngự ngai, bá quan lần lượt cúi lạy.
+
+**Đổi chỗ app**
+
+- Kéo app sang chỗ khác thì các app còn lại trượt nhường chỗ. Thả tay thì app bay về ô mới và lún nhẹ khi chạm.
+- Bỏ ghim thì biểu tượng thu nhỏ rồi biến mất, dock khép lại dần. App mới mở thì lớn dần lên.
+- Máy bật Giảm chuyển động thì mọi thứ đổi chỗ ngay, không có hiệu ứng.
+
+**Nhẹ máy hơn**
+
+- Mỗi khung hình tốn ít việc cho CPU hơn: Đà Lạt giảm 43%, Cầu Rồng 38%, Bến sông 20% so với bản 1.0. Cảnh vẫn chạy 60 hình mỗi giây.
+
 ## 1.0 (30/12/2026)
 
 Bản phát hành đầu tiên.

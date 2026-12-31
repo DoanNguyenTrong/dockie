@@ -37,6 +37,10 @@ Trò chơi ở `Sources/Play.swift`: thêm một trò thì thêm vào `PlayKind`
 
 `Sources/Breath.swift`: `Puff` tính sẵn ảnh cụm khói và cụm lửa, `Pen.stream` thả hạt. `Breath.at` bốc thăm mỗi lượt 22 giây xem cầu Rồng phun lửa, phun nước hay nghỉ. Muốn xem ngay thì đặt `BEN_DRAGON=fire` hoặc `water`.
 
+## Đổi chỗ app
+
+`Sources/Slide.swift`: `Slip` là độ lệch tạm của một ô, `Lifted` là biểu tượng đang cầm. Bố cục nhảy ngay về chỗ mới, `DockController.glide` kéo độ lệch về 0 theo lò xo. `BEN_KEO=1` tự kéo một app sau 4 giây để xem.
+
 ## Thêm theme
 
 Theme mới phải nằm trong đúng một nhóm của `ThemeGroup`, có bài tự kiểm tra cho việc này. Chữ dùng SF Pro, không đặt kiểu chữ riêng cho từng theme.
@@ -44,6 +48,8 @@ Theme mới phải nằm trong đúng một nhóm của `ThemeGroup`, có bài t
 Khai báo trong `Sources/Catalog.swift`, vẽ nền tĩnh ở `Backdrop` trong `Sources/Scene.swift`, cảnh động ở `Pen` trong `Sources/Sights.swift`. Các mảnh hình (tàu, người, nhà, cây, thuyền) nằm trong `Art.swift`, `Art2.swift`, `Art3.swift`.
 
 Mười theme thêm ngày 2026-12-30 (Hà Nội, Sài Gòn, Điện Biên Phủ, Huế, Đà Lạt, Cyberpunk, Đế chế, Thảo nguyên, Khủng long, Không gian): công trình ở `Cities.swift`, mảnh hình phong cách ở `Styles.swift`, cảnh và nền dock (`Backdrop.more`) ở `Sights2.swift`. Công trình vẽ theo ảnh thật trên Wikimedia Commons. Voi, hươu cao cổ, khủng long, tên lửa... là hình Fluent Emoji (MIT) ở `Assets/cast`, gọi bằng `beast` hoặc `Art.cast`, xoay sắc độ bằng `hue`.
+
+Nhóm Lịch sử Việt Nam (bản 1.1): mảnh hình ở `History.swift`, `History2.swift`, `History3.swift`, cảnh và nền ở `Sights3.swift`. Người dựng bằng `Art.troop` (áo, quần, `Hat`, `Arm`), rồng bằng `Pen.dragon` theo các điểm của `Pen.coil`. `BEN_SU=1` kèm `--art-sheet` để xem các mảnh này.
 
 Dùng `scoped`, đừng dùng `drawLayer`, trừ khi cần làm mờ: `drawLayer` mở thêm một lớp vẽ trên GPU cho từng mảnh hình.
 

@@ -1,26 +1,97 @@
 import SwiftUI
 
+// Dock gồm ba cây giao diện xếp chồng: nền đứng yên, phần chuyển động, và biểu tượng.
+// Tách ra để cảnh chạy 60 hình một giây mà không kéo theo cả hàng biểu tượng và tiện ích phải dò lại.
+
+private extension View {
+    /// Trượt lên xuống khi dock ẩn hiện, áp cho cả ba lớp như nhau.
+    func onDock(_ s: DockState) -> some View {
+        let th = Store.shared.theme
+        return offset(y: (1 - s.reveal) * (s.height + 60) + s.sink).opacity(s.reveal < 0.01 ? 0 : 1)
+            .environment(\.colorScheme, th.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light)).ignoresSafeArea()
+    }
+}
+
+/// Nền dock, chỉ vẽ lại khi đổi cỡ hay đổi giao diện.
+struct DockBack: View {
+    var state: DockState
+    var body: some View {
+        let th = Store.shared.theme
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            if th.id != .ben {
+                Scene(theme: th, w: max(1, state.total), h: state.height, k: state.k, x0: state.x0, still: true).offset(x: state.x0, y: DockController.windowH - DockController.margin - state.height - Scene.head * state.k)
+            }
+        }.onDock(state)
+    }
+}
+
+/// Mọi thứ nhúc nhích: cảnh và thú vẽ chung trong một khung.
+struct DockLive: View {
+    var state: DockState
+    private let H = DockController.windowH, M = DockController.margin
+    var body: some View {
+        let th = Store.shared.theme, k = state.k, h = state.height, w = max(1, state.total), x0 = state.x0, p = Pets.shared, y = H - M - h - Scene.head * k
+        let pets = state.primary && !p.hidden && !p.actors.isEmpty, scene = th.id != .ben && Scene.moves(th.id), pad = 60.0, n = pets || th.live || th.reactive ? state.frame : 0
+        let playing = scene && Music.shared.playing, cars = scene ? Apps.shared.running.count : 0, groups = th.id == .khay ? groups : [], shape = DockShape(radius: th.radius * k, pixel: th.pixel)
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            if th.id == .ben {
+                RiverDock(state: state).offset(x: x0, y: y)
+                if Store.shared.config.showBoat { BoatOnWater(state: state) }
+                if pets { Pier(w: w, k: k).equatable().frame(width: w, height: 24 * k).offset(x: x0, y: H - M - h - 8 * k) }
+            }
+            if scene || pets {
+                Canvas { g, _ in
+                    _ = n
+                    if scene { g.scoped { l in l.translateBy(x: pad, y: y); l.clip(to: box(0, 0, w, h + Scene.head * k)); Pen(g: l, w: w, h: h, k: k, t: state.time, cursor: state.cursor * w, pull: state.pull, playing: playing, cars: cars, groups: groups, shape: shape).draw(th) } }
+                    if pets { PetLayer.draws &+= 1; for a in p.actors { g.scoped { l in l.translateBy(x: pad - x0, y: 0); PetLayer.draw(l, a, p.scale(a, k)) } } }
+                }.frame(width: w + pad * 2, height: H).offset(x: x0 - pad)
+            }
+            if pets, let g = p.game { ToyLayer(g: g, ground: p.actor(g.lead)?.ground ?? p.ground(state), k: k) }
+        }.allowsHitTesting(false).onDock(state)
+    }
+    /// Các nhóm biểu tượng nằm giữa hai vạch ngăn, dùng cho theme Khay gỗ.
+    private var groups: [ClosedRange<Double>] {
+        var out: [ClosedRange<Double>] = [], a: Double?, b = 0.0
+        for s in state.slots {
+            let icon = s.item.isIcon
+            if icon { if a == nil { a = s.x - state.x0 }; b = s.x + s.w - state.x0 }
+            else if let x = a { out.append(x...b); a = nil }
+        }
+        if let x = a { out.append(x...b) }
+        return out
+    }
+}
+
+/// Hàng biểu tượng, tiện ích và nhãn. Nằm trên thú: biểu tượng phồng lên thì che chân thú, thú không đè lên app.
 struct DockView: View {
     var state: DockState
-    private var th: Theme { Store.shared.theme }
     private let H = DockController.windowH, M = DockController.margin
 
     var body: some View {
-        let hide = (1 - state.reveal) * (state.height + 60) + state.sink
+        let th = Store.shared.theme
         ZStack(alignment: .topLeading) {
             Color.clear
-            DockSurface(state: state, theme: th)
-                .offset(x: state.x0, y: H - M - state.height - Scene.head * state.k)
-            if th.id == .ben && Store.shared.config.showBoat { BoatOnWater(state: state) }
-            if state.primary { PetLayer(state: state) }          // sau biểu tượng: biểu tượng phồng lên thì che chân thú, thú không đè lên app
             ForEach(state.slots) { s in
+                let q = state.slips[s.id] ?? Slip()
                 SlotView(slot: s, state: state, theme: th)
                     .frame(width: s.w, height: H - M, alignment: .bottom)
-                    .offset(x: s.x)
+                    .scaleEffect(x: q.sx, y: q.sy, anchor: .bottom).rotationEffect(.degrees(q.tilt), anchor: UnitPoint(x: 0.5, y: 0.86))
+                    .offset(x: s.x + q.x, y: -q.lift * state.k)
                     .transition(.opacity)
             }
-            if let id = state.petHover, let a = Pets.shared.actor(id), let d = Pets.shared.data(id), !state.quiet { let _ = state.frame; Label1(text: "\(d.name): \((Pets.shared.mood[id] ?? "").lowercased())").fixedSize().position(x: a.x, y: H - a.ground - a.y - 62 * Pets.shared.scale(a, state.k)) }
-            if let d = state.drag {
+            ForEach(state.gone) { a in
+                SlotView(slot: a.slot, state: state, theme: th).frame(width: a.slot.w, height: H - M, alignment: .bottom)
+                    .scaleEffect(0.4 + 0.6 * a.u, anchor: .bottom).opacity(a.u).offset(x: a.slot.x).id("gone" + a.id)
+            }
+            if state.petHover != nil, !state.quiet { PetName(state: state) }
+            if let a = state.ghost {
+                Image(nsImage: th.pixel ? Apps.shared.pixelated(Apps.shared.icon(a.path)) : Apps.shared.icon(a.path)).resizable().interpolation(th.pixel ? .none : .high)
+                    .frame(width: a.size, height: a.size).shadow(color: .black.opacity(a.mode == .held ? 0.35 : 0.2), radius: a.mode == .held ? 9 : 4, y: a.mode == .held ? 6 : 2)
+                    .rotationEffect(.degrees(a.tilt)).opacity(a.alpha * (state.drag?.off == true ? 0.6 : 1)).position(x: a.x, y: H - a.y)
+                if state.drag?.off == true { Label1(text: "Bỏ khỏi Dock").fixedSize().position(x: a.x, y: H - a.y - a.size / 2 - 20) }
+            } else if let d = state.drag {        // máy bật Giảm chuyển động
                 VStack(spacing: 6) {
                     if d.off { Label1(text: "Bỏ khỏi Dock") }
                     Image(nsImage: Apps.shared.icon(d.path)).resizable().frame(width: 58, height: 58).opacity(d.off ? 0.6 : 1)
@@ -28,11 +99,7 @@ struct DockView: View {
             } else if let h = state.hovered, !state.quiet, let s = state.slots.first(where: { $0.id == h }), let t = label(s.item) {
                 Label1(text: t).fixedSize().position(x: s.x + s.w / 2, y: H - M - max(state.height, s.icon + 12) - 22)
             }
-        }
-        .offset(y: hide)
-        .opacity(state.reveal < 0.01 ? 0 : 1)
-        .environment(\.colorScheme, th.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light))
-        .ignoresSafeArea()
+        }.onDock(state)
     }
     private func label(_ i: DockItem) -> String? {
         switch i {
@@ -45,6 +112,15 @@ struct DockView: View {
     }
 }
 
+/// Tên và tâm trạng con thú đang rê chuột, đi theo nó.
+struct PetName: View {
+    var state: DockState
+    var body: some View {
+        let _ = state.frame
+        if let id = state.petHover, let a = Pets.shared.actor(id), let d = Pets.shared.data(id) { Label1(text: "\(d.name): \((Pets.shared.mood[id] ?? "").lowercased())").fixedSize().position(x: a.x, y: DockController.windowH - a.ground - a.y - 62 * Pets.shared.scale(a, state.k)) }
+    }
+}
+
 struct Label1: View {
     var text: String
     var body: some View {
@@ -54,31 +130,14 @@ struct Label1: View {
     }
 }
 
-struct DockSurface: View {
-    var state: DockState; var theme: Theme
+struct RiverDock: View {
+    var state: DockState
     var body: some View {
-        if theme.id == .ben {
-            ZStack(alignment: .topLeading) {
-                Shore(w: max(1, state.total), k: state.k, hour: River.hour).equatable().frame(width: max(1, state.total), height: Scene.head * state.k + 3)
-                RiverSurface(water: state.water, frame: state.frame, hour: River.hour, radius: theme.radius * state.k, k: state.k)
-                    .frame(width: max(1, state.total), height: state.height + 10).padding(.top, Scene.head * state.k - 10)
-            }
-        } else {
-            let _ = theme.live || theme.reactive ? state.frame : 0
-            Scene(theme: theme, w: max(1, state.total), h: state.height, k: state.k, x0: state.x0, t: state.time, cursor: state.cursor, pull: state.pull,
-                  playing: Music.shared.playing, cars: Apps.shared.running.count, groups: theme.id == .khay ? groups : [])
+        ZStack(alignment: .topLeading) {
+            Shore(w: max(1, state.total), k: state.k, hour: River.hour).equatable().frame(width: max(1, state.total), height: Scene.head * state.k + 3)
+            RiverSurface(water: state.water, frame: state.frame, hour: River.hour, radius: Store.shared.theme.radius * state.k, k: state.k)
+                .frame(width: max(1, state.total), height: state.height + 10).padding(.top, Scene.head * state.k - 10)
         }
-    }
-    /// Các nhóm biểu tượng nằm giữa hai vạch ngăn, dùng cho theme Khay gỗ.
-    private var groups: [ClosedRange<Double>] {
-        var out: [ClosedRange<Double>] = [], a: Double?, b = 0.0
-        for s in state.slots {
-            let icon = s.item.isIcon
-            if icon { if a == nil { a = s.x - state.x0 }; b = s.x + s.w - state.x0 }
-            else if let x = a { out.append(x...b); a = nil }
-        }
-        if let x = a { out.append(x...b) }
-        return out
     }
 }
 
@@ -120,7 +179,7 @@ struct SlotView: View {
         case .app(let p):
             icon(Apps.shared.icon(p), dim: Apps.shared.info(p)?.hidden == true)
                 .overlay(alignment: .topTrailing) { if let b = Apps.shared.badges[p] { badge(b) } }
-                .opacity(state.drag?.path == p ? 0.001 : 1)
+                .opacity(state.drag?.path == p || (state.ghost?.path == p && state.ghost?.mode == .landing) ? 0.001 : 1)
                 .overlay(alignment: .bottom) {
                     if let r = Apps.shared.info(p) {
                         let front = r.pid == Apps.shared.frontPID

@@ -128,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if env["BEN_SHOTRECT"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Capture.shared.shot(.full) } }
         if env["BEN_PICKTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { RegionPicker.selfTest() } }
         if env["BEN_SOAK"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.soak() } }
+        if env["BEN_KEO"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.dragDemo() } }
         if env["BEN_SELFTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.selfTest() } }
         if env["BEN_ARRANGE"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { guard let c = self.docks.first, let s = c.slot(id: "w:weather") else { return }
             let d = env["BEN_ARRANGE"] == "in"; Arranger.shared.editing = true; Arranger.shared.begin(.focus, NSPoint(x: c.panel.frame.midX, y: 500), fromDock: false); Arranger.shared.move(d ? c.screenPoint(CGPoint(x: s.x + s.w / 2 + 6, y: 40)) : NSPoint(x: c.panel.frame.midX, y: 500)) } }
@@ -187,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func key() -> String { let c = Store.shared.config, w = Store.shared.ws; return "\(c.current)|\(c.iconSize)|\(c.magnifyOn)|\(c.magnify)|\(c.showOtherRunning)|\(c.city.name)|\(w.apps)|\(w.folders)|\(w.widgets)|\((w.spans ?? [:]).sorted { $0.key < $1.key })" }
     private func observeRunning() {
         withObservationTracking { _ = Apps.shared.running } onChange: { [weak self] in
-            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.2)) { self?.docks.forEach { $0.rebuild() } }; self?.observeRunning() }
+            DispatchQueue.main.async { self?.docks.forEach { $0.rebuild() }; self?.observeRunning() }
         }
     }
     private func buildDocks() {
@@ -229,6 +230,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if n.object as? NSWindow === welcome { Store.shared.config.welcomed = true }
         DispatchQueue.main.async { self.docks.forEach { $0.sync() } }
     }
+    /// BEN_KEO=1: tự cầm một app kéo qua lại trong 3 giây để xem và quay lại chuyển động.
+    private func dragDemo() {
+        guard let c = docks.first, let v = c.panel.contentView, Store.shared.ws.apps.count > 5 else { return }
+        func ev(_ t: NSEvent.EventType, _ p: CGPoint) -> NSEvent { NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: 0, windowNumber: c.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)! }
+        let a = c.slot(id: "a:" + Store.shared.ws.apps[1])!, b = c.slot(id: "a:" + Store.shared.ws.apps[5])!, x0 = a.x + a.w / 2, x1 = b.x + b.w / 2 + 14, t0 = CACurrentMediaTime()
+        v.mouseDown(with: ev(.leftMouseDown, CGPoint(x: x0, y: 35)))
+        Timer.scheduledTimer(withTimeInterval: 1 / 120, repeats: true) { t in
+            let u = min(1, (CACurrentMediaTime() - t0) / 1.3), e = u * u * (3 - 2 * u), p = CGPoint(x: x0 + (x1 - x0) * e, y: 35 + 34 * sin(min(1, u * 1.06) * .pi * 0.8))
+            v.mouseDragged(with: ev(.leftMouseDragged, p)); if u >= 1 { t.invalidate(); v.mouseUp(with: ev(.leftMouseUp, p)) }
+        }
+    }
     /// Giả lập chuột trong chính cửa sổ dock để kiểm tra mà không đụng con trỏ thật.
     private func selfTest() {
         guard let c = docks.first, let v = c.panel.contentView else { return }
@@ -242,9 +254,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for k in 1...6 { let p = mid(a[1]), q = mid(a[4]); v.mouseDragged(with: ev(.leftMouseDragged, CGPoint(x: p.x + (q.x + 12 - p.x) * Double(k) / 6, y: 35))) }
         v.mouseUp(with: ev(.leftMouseUp, .zero))
         check("kéo đổi chỗ", s.ws.apps.firstIndex(of: a[1]) == 4 && s.ws.apps.count == a.count)
+        if !Motion.reduced {
+            let order = c.state.slots.map(\.id); c.rebuild()
+            let moving = c.state.slips.values.filter { abs($0.x) > 10 }.count, flying = c.state.ghost?.mode == .landing, g0 = c.state.ghost?.x ?? 0
+            var n = 0, over = 0.0, jump = 0.0, last = c.state.slips; while n < 240, c.glide(1 / 60) { n += 1; for (i, q) in c.state.slips { over = max(over, abs(q.x)); jump = max(jump, abs(q.x - (last[i]?.x ?? q.x))) }; last = c.state.slips }
+            check("đổi chỗ thì các app trượt sang: \(moving) app, \(n) nhịp, nhanh nhất \(Int(jump)) điểm mỗi nhịp", order != c.state.slots.map(\.id) && moving >= 3 && flying && g0 != 0 && n > 12 && n < 90 && over < 80 && jump < 24)
+            check("trượt xong về đúng chỗ, không còn gì dư", c.state.slips.isEmpty && c.state.ghost == nil && c.state.gone.isEmpty && abs(c.state.x0 + c.state.total / 2 - c.screen.frame.width / 2) < 1)
+        }
         c.rebuild()
         v.mouseDown(with: ev(.leftMouseDown, mid(a[2]))); v.mouseDragged(with: ev(.leftMouseDragged, CGPoint(x: 600, y: 200))); v.mouseUp(with: ev(.leftMouseUp, .zero))
         check("kéo ra ngoài để bỏ ghim", !s.ws.apps.contains(a[2])); c.rebuild()
+        if !Motion.reduced { let wide = c.state.total, shrinking = c.state.ghost?.mode == .leaving; var n = 0; while n < 240, c.glide(1 / 60) { n += 1 }; check("bỏ ghim thì biểu tượng thu nhỏ, dock khép lại dần", shrinking && c.state.ghost == nil && n > 10 && n < 90 && c.state.total <= wide) }
         check("thả ứng dụng vào để ghim", c.drop(mid(a[3]), [URL(fileURLWithPath: a[2])]) && s.ws.apps.contains(a[2])); c.rebuild()
         let x = c.slot(id: "ws")!, p = CGPoint(x: x.x + 5, y: 30)
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("mở bảng", Popup.shared.isOpen)
@@ -386,8 +406,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("Né: dời cửa sổ đi thì hiện", { low(f.midY) }, { !c.hiddenNow }),
             ("Né: cửa sổ Cài đặt của app cũng né", { t.orderOut(nil); self.openSettings(.dock); self.settings?.setFrameOrigin(NSPoint(x: f.midX - 380, y: f.minY + 10)) }, { c.hiddenNow }),
             ("Luôn hiện: có cửa sổ đè vẫn hiện", { s.config.hideMode = .always }, { !c.hiddenNow }),
-            ("Hình thú được vẽ lại liên tục", { PetSprite.draws = 0 }, { print("  vẽ \(PetSprite.draws) lần trong 1,3 giây"); return PetSprite.draws > 50 }),
-            ("Hình thú được vẽ lại ở giao diện không có cảnh động", { s.config.theme = .kinh; PetSprite.draws = 0 }, { print("  vẽ \(PetSprite.draws) lần"); return PetSprite.draws > 50 }),
+            ("Hình thú được vẽ lại liên tục", { PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần trong 1,3 giây"); return PetLayer.draws > 50 }),
+            ("Hình thú được vẽ lại ở giao diện không có cảnh động", { s.config.theme = .kinh; PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần"); return PetLayer.draws > 50 }),
         ]
         func run(_ i: Int) {
             if c.panel.frame.minY != f.minY { print("MEP", c.panel.frame.minY, c.screen.visibleFrame.minY) }

@@ -6,12 +6,12 @@ import SwiftUI
 extension Ink {
     private static var svgs: [String: NSImage] = [:]
     /// Hình Fluent Emoji trong gói app, quay mặt sang trái. Chân chạm y = 0, tâm ở x = 0, cao `size`.
-    func cast(_ n: String, _ size: Double, foot: Double = 1, hue: Double = 0) {
+    func cast(_ n: String, _ size: Double, foot: Double = 1, hue: Double = 0, tone: UInt32? = nil, _ amount: Double = 1) {
         let im = Ink.svgs[n] ?? { let m = Bundle.main.resourceURL.flatMap { NSImage(contentsOf: $0.appendingPathComponent("cast/\(n).svg")) } ?? NSImage(); Ink.svgs[n] = m; return m }()
-        if hue != 0 { // xoay sắc độ cả hình để có bầy nhiều màu
+        if hue != 0 || tone != nil { // xoay sắc độ cả hình để có bầy nhiều màu, hoặc nhuộm một màu (ngựa sắt, rùa vàng)
             let n = 512, b = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!, o = NSGraphicsContext.current
             NSGraphicsContext.current = NSGraphicsContext(cgContext: b, flipped: false); im.draw(in: CGRect(x: 0, y: 0, width: n, height: n)); NSGraphicsContext.current = o
-            if let g = b.makeImage() { let q = CIImage(cgImage: g).applyingFilter("CIHueAdjust", parameters: ["inputAngle": hue]); if let r = CIContext().createCGImage(q, from: CGRect(x: 0, y: 0, width: n, height: n)) { c.saveGState(); c.translateBy(x: 0, y: foot); c.scaleBy(x: 1, y: -1); c.interpolationQuality = .high; c.draw(r, in: CGRect(x: -size / 2, y: 0, width: size, height: size)); c.restoreGState() } }
+            if let g = b.makeImage() { var q = CIImage(cgImage: g); if hue != 0 { q = q.applyingFilter("CIHueAdjust", parameters: ["inputAngle": hue]) }; if let tone { q = q.applyingFilter("CIColorMonochrome", parameters: ["inputColor": CIColor(red: Double(tone >> 16 & 255) / 255, green: Double(tone >> 8 & 255) / 255, blue: Double(tone & 255) / 255), "inputIntensity": amount]) }; if let r = CIContext().createCGImage(q, from: CGRect(x: 0, y: 0, width: n, height: n)) { c.saveGState(); c.translateBy(x: 0, y: foot); c.scaleBy(x: 1, y: -1); c.interpolationQuality = .high; c.draw(r, in: CGRect(x: -size / 2, y: 0, width: size, height: size)); c.restoreGState() } }
             return }
         let old = NSGraphicsContext.current; NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: true)
         im.draw(in: CGRect(x: -size / 2, y: -size + foot, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue]); NSGraphicsContext.current = old

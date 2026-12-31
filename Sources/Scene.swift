@@ -9,6 +9,8 @@ struct Scene: View {
     var t = 60.0, cursor = 0.5, pull = 0.0
     var playing = false, cars = 5
     var groups: [ClosedRange<Double>] = []
+    var still = false           // chỉ vẽ nền đứng yên, phần động do DockLive vẽ
+    static func moves(_ id: ThemeID) -> Bool { ![.kinh, .kinhtrong, .suong, .muc].contains(id) }
 
     var body: some View {
         let shape = DockShape(radius: theme.radius * k, pixel: theme.pixel)
@@ -27,7 +29,7 @@ struct Scene: View {
                 }
             }
             .frame(width: w, height: h + up).offset(y: Self.head * k - up)
-            if ![.kinh, .kinhtrong, .suong, .muc].contains(theme.id) {
+            if !still, Self.moves(theme.id) {
                 Canvas { g, _ in Pen(g: g, w: w, h: h, k: k, t: t, cursor: cursor * w, pull: pull, playing: playing, cars: cars, groups: groups, shape: shape).draw(theme) }
             }
         }
@@ -177,7 +179,7 @@ struct Backdrop: View {
 // MARK: - Cảnh động
 
 struct Pen {
-    let g: GraphicsContext
+    var g: GraphicsContext
     let w: Double, h: Double, k: Double, t: Double
     let cursor: Double, pull: Double
     let playing: Bool, cars: Int, groups: [ClosedRange<Double>]
@@ -205,6 +207,8 @@ struct Pen {
         case .phoco: phoco(); case .donglua: donglua(); case .giangsinh: giangsinh(); case .saigonmua: mua(); case .tet: tet()
         case .hanoi: hanoi(); case .saigon: saigon(); case .dienbien: dienbien(); case .hue: hue(); case .dalat: dalat()
         case .cyberpunk: cyberpunk(); case .deche: deche(); case .thaonguyen: thaonguyen(); case .khunglong: khunglong(); case .khonggian: khonggian()
+        case .laclong: laclong(); case .trongdong: trongdong(); case .giong: giong(); case .aulac: aulac(); case .haibatrung: haibatrung()
+        case .bachdang: bachdang(); case .thanglong: thanglong(); case .champa: champa(); case .quangtrung: quangtrung(); case .trieunguyen: trieunguyen()
         default: break
         }
     }

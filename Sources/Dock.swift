@@ -29,6 +29,9 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var dropOn: String?
     var drag: (path: String, at: CGPoint, off: Bool)?
     var bounce: [String: Double] = [:]
+    var slips: [String: Slip] = [:]     // ô đang trượt sang chỗ mới
+    var ghost: Lifted?                   // biểu tượng đang cầm hoặc đang bay về chỗ
+    var gone: [Gone] = []               // ô vừa bị bỏ, đang thu nhỏ
     var frame = 0
     var primary = false     // dock chính, nơi thú ở
     var petHover: String?
@@ -103,8 +106,9 @@ final class DockController: NSObject {
     // MARK: Bố cục
 
     private var items: [DockItem] = []
+    private var before: (ws: String, widgets: [WidgetKind], size: Double)?
     func rebuild() {
-        let ws = Store.shared.ws
+        let ws = Store.shared.ws, was = state.slots, wasX0 = state.x0, wasR = state.x0 + state.total
         var out: [DockItem] = [.workspace] + ws.apps.map { .app($0) }
         if cfg.showOtherRunning {
             let extra = Apps.shared.running.map(\.path).filter { !ws.apps.contains($0) && $0 != Bundle.main.bundlePath }
@@ -114,7 +118,51 @@ final class DockController: NSObject {
         if !ws.widgets.isEmpty { out.append(.sep(1)); out += ws.widgets.map { .widget($0) } }
         out.append(.sep(2)); out += ws.folders.map { .folder($0) }; out.append(.trash)
         var ids = Set<String>(); items = out.filter { ids.insert($0.id).inserted }
-        layout(); wake()
+        let vL = edgeL.v, vR = edgeR.v; edgeL = Slip(); edgeR = Slip(); layout()
+        let now = (ws: ws.id, widgets: ws.widgets, size: cfg.iconSize), ok = before.map { $0 == now } ?? false; before = now
+        if ok, !Motion.reduced, state.reveal > 0.5 { edgeL.v = vL; edgeR.v = vR; slide(from: was, wasX0, wasR) } else { state.slips = [:]; state.gone = [] }
+        wake()
+    }
+    private var edgeL = Slip(), edgeR = Slip()      // hai mép thanh dock cũng giãn ra, co lại theo
+    /// Chỉ thứ tự hay số app thay đổi: cho từng ô trượt từ chỗ đang thấy tới chỗ mới.
+    private func slide(from was: [Slot], _ l: Double, _ r: Double) {
+        let old = Dictionary(uniqueKeysWithValues: was.map { ($0.id, $0) }), held = state.drag.map { "a:" + $0.path }, new = Set(state.slots.map(\.id))
+        guard was.map(\.id) != state.slots.map(\.id) else { edgeL.x = l - state.x0; edgeR.x = r - state.x0 - state.total; if abs(edgeL.x) + abs(edgeR.x) > 0.3 { layout() }; return }
+        for s in state.slots where s.id != held && s.id != state.ghost.map({ "a:" + $0.path }) {      // app đang cầm thì đi theo tay
+            var q = state.slips[s.id] ?? Slip()
+            if let o = old[s.id] { q.x += o.x - s.x; if abs(q.x) > 0.3 { state.slips[s.id] = q } } else { q.grow = 0.2; state.slips[s.id] = q }
+        }
+        state.slips = state.slips.filter { new.contains($0.key) }
+        state.gone = state.gone.filter { !new.contains($0.id) } + was.filter { !new.contains($0.id) && $0.item.isIcon && $0.id != held && $0.id != state.ghost.map { "a:" + $0.path } }.map { Gone(slot: $0) }
+        edgeL.x = l - state.x0; edgeR.x = r - state.x0 - state.total; layout()
+    }
+    /// Một nhịp của các chuyển động đổi chỗ. Trả về true khi còn đang chạy.
+    @discardableResult func glide(_ time: Double) -> Bool {
+        guard !state.slips.isEmpty || state.ghost != nil || !state.gone.isEmpty || !edgeL.resting || !edgeR.resting else { return false }
+        let n = max(1, Int((min(0.05, time) * 240).rounded(.up))), dt = min(0.05, time) / Double(n)
+        if !state.slips.isEmpty { var q = state.slips; for i in q.keys { for _ in 0..<n { q[i]!.step(dt) } }; state.slips = q.filter { !$0.value.resting } }
+        if !state.gone.isEmpty { state.gone = state.gone.compactMap { var a = $0; a.u -= time / 0.2; return a.u > 0 ? a : nil } }
+        if !edgeL.resting || !edgeR.resting { for _ in 0..<n { edgeL.step(dt); edgeR.step(dt) }; if edgeL.resting { edgeL = Slip() }; if edgeR.resting { edgeR = Slip() }; layout() }
+        if var a = state.ghost {
+            let s = slot(id: "a:" + a.path)
+            switch a.mode {
+            case .held: for _ in 0..<n { a.step(dt, to: state.drag?.at ?? CGPoint(x: a.x, y: a.y), size: (s?.icon ?? cfg.iconSize) * 1.2) }
+            case .leaving: a.alpha -= time / 0.24; a.size *= exp(-time * 7); a.y += 90 * time
+            case .landing:
+                guard let s else { state.ghost = nil; break }
+                let p = CGPoint(x: s.x + s.w / 2 + (state.slips[s.id]?.x ?? 0), y: Self.margin + 12 * state.k + s.icon / 2)
+                for _ in 0..<n { a.step(dt, to: p, size: s.icon) }
+                if hypot(a.x - p.x, a.y - p.y) < 1.6, hypot(a.vx, a.vy) < 260 { state.ghost = nil; land(s.id); return true }
+            }
+            state.ghost = a.alpha > 0.02 ? a : nil
+        }
+        return true
+    }
+    /// Đáp xuống thì lún một chút, hai app bên cạnh bị hích nhẹ.
+    private func land(_ id: String) {
+        guard let i = state.slots.firstIndex(where: { $0.id == id }) else { return }
+        var q = state.slips[id] ?? Slip(); q.press = 0.13; state.slips[id] = q
+        for (j, d) in [(i - 1, -1.0), (i + 1, 1)] where state.slots.indices.contains(j) && state.slots[j].item.isIcon { let n = state.slots[j].id; var q = state.slips[n] ?? Slip(); q.v += d * 95; state.slips[n] = q }
     }
     private func width(_ i: DockItem) -> Double {
         switch i {
@@ -150,8 +198,8 @@ final class DockController: NSObject {
             x += w; px += nw
         }
         if out != state.slots { state.slots = out }
-        let total = px + pad * k - x0, h = (cfg.iconSize + 21) * k
-        if x0 != state.x0 { state.x0 = x0 }; if total != state.total { state.total = total }
+        let left0 = x0 + edgeL.x, total = px + pad * k - x0 + edgeR.x - edgeL.x, h = (cfg.iconSize + 21) * k
+        if left0 != state.x0 { state.x0 = left0 }; if total != state.total { state.total = total }
         if h != state.height { state.height = h }; if k != state.k { state.k = k }
     }
     var dockRect: NSRect { NSRect(x: panel.frame.minX + state.x0, y: panel.frame.minY + Self.margin, width: state.total, height: state.height) }
@@ -237,6 +285,7 @@ final class DockController: NSObject {
         var moved = false
         if abs(amp - aT) > 0.002 { amp += (aT - amp) * (1 - exp(-dt * 15)); moved = true } else if amp != aT { amp = aT; moved = true }
         if amp > 0 && inside && abs(mx - mouse.x) > 0.1 { mx += (mouse.x - mx) * (1 - exp(-dt * 34)); moved = true }
+        if glide(dt) { busy = true }
         if moved { layout(); busy = true
             if inside, let h = slot(at: mouse.x)?.id, h != state.hovered { state.hovered = h } }
 
@@ -437,6 +486,9 @@ final class DockController: NSObject {
     }
     func dragApp(_ path: String, _ p: CGPoint) {
         let up = p.y > Self.margin + state.height + 60
+        if state.ghost?.path != path || state.ghost?.mode != .held, !Motion.reduced {       // nhấc biểu tượng khỏi chỗ của nó
+            if let g = state.ghost, g.path == path, g.mode == .landing { state.ghost?.mode = .held } else { let s = slot(id: "a:" + path); state.ghost = Lifted(path: path, x: s.map { $0.x + $0.w / 2 } ?? p.x, y: s.map { Self.margin + 12 * state.k + $0.icon / 2 } ?? p.y, size: s?.icon ?? cfg.iconSize) }
+        }
         state.drag = (path, p, up); wake()
         guard !up else { return }
         var apps = Store.shared.ws.apps, i = pinIndex(p.x)
@@ -448,7 +500,7 @@ final class DockController: NSObject {
         if apps != Store.shared.ws.apps { Store.shared.ws.apps = apps }
     }
     func endDrag() {
-        if let d = state.drag, d.off { Store.shared.ws.apps.removeAll { $0 == d.path } }
+        if let d = state.drag { state.ghost?.mode = d.off ? .leaving : .landing; if d.off { Store.shared.ws.apps.removeAll { $0 == d.path } } }
         state.drag = nil; pointer(NSEvent.mouseLocation); wake()
     }
     func dropHover(_ p: CGPoint?, _ urls: [URL]) -> NSDragOperation {
@@ -499,8 +551,8 @@ final class DockContainer: NSView {
     private func petAt(_ p: CGPoint) -> PetActor? { c.state.primary && p.y > DockController.margin + c.state.height - 4 && c.state.hovered == nil ? Pets.shared.hit(p, c.state.k) : nil }
     init(controller: DockController) {
         c = controller; super.init(frame: .zero)
-        let h = NSHostingView(rootView: DockView(state: controller.state)); h.autoresizingMask = [.width, .height]; h.frame = bounds; h.sizingOptions = []
-        addSubview(h); registerForDraggedTypes([.fileURL])
+        func host(_ v: some View) { let h = NSHostingView(rootView: v); h.autoresizingMask = [.width, .height]; h.frame = bounds; h.sizingOptions = []; addSubview(h) }
+        host(DockBack(state: controller.state)); host(DockLive(state: controller.state)); host(DockView(state: controller.state)); registerForDraggedTypes([.fileURL])
     }
     required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_ p: NSPoint) -> NSView? { self }
