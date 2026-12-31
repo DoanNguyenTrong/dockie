@@ -137,7 +137,7 @@ import SwiftUI
     @MainActor private static func renderSettings(_ path: String) async throws {
         let dir = URL(fileURLWithPath: path)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        for tab in [Tab.look, .recordings, .general] {
+        for tab in [Tab.look, .switcher, .recordings, .general] {
             AppDelegate.shared.openSettings(tab)
             try await Task.sleep(for: .milliseconds(700))
             guard let host = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) })?.contentView,
