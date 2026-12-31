@@ -8,6 +8,7 @@ struct SwitcherScene: View {
     let focus: CGFloat
     let count: Int
     var time: Double? = nil
+    var showBoat = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -58,7 +59,7 @@ struct SwitcherScene: View {
 
     @ViewBuilder private func foreground(at elapsed: Double) -> some View {
         if theme.id == .ben {
-            SwitcherRiver(size: size, radius: theme.radius, focus: focus, elapsed: elapsed)
+            SwitcherRiver(size: size, radius: theme.radius, focus: focus, elapsed: elapsed, showBoat: showBoat)
         } else {
             // Start midway through a train crossing, then skip the dock's long idle interval.
             let t = theme.id == .tau ? 46 + (8 + elapsed).truncatingRemainder(dividingBy: 20) : 60 + elapsed
@@ -97,6 +98,7 @@ private struct SwitcherRiver: View {
     let radius: Double
     let focus: CGFloat
     let elapsed: Double
+    let showBoat: Bool
     @State private var water = Water()
 
     var body: some View {
@@ -106,7 +108,7 @@ private struct SwitcherRiver: View {
         return ZStack(alignment: .bottom) {
             RiverSurface(water: water, frame: Int(elapsed * 60), hour: hour, radius: radius)
                 .frame(width: size.width, height: size.height + 10)
-            if Store.shared.config.showBoat {
+            if showBoat {
                 let timer = Focus.shared
                 let u = 0.03 + 0.94 * (timer.active ? timer.progress : hour / 24)
                 let slope = (water.height(u + 0.012, width) - water.height(u - 0.012, width)) / (0.024 * width)

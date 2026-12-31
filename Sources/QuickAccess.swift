@@ -177,17 +177,29 @@ import SwiftUI
     private func refresh() {
         guard let strip = switcher(), let primary = NSScreen.screens.first else { dismiss(); return }
         let frame = Self.panelFrame(for: strip.bounds, primaryTop: primary.frame.maxY)
-        let theme = Store.shared.theme
+        let appearance = Store.shared.config.switcher
+        let host = panel?.contentView as? NSHostingView<AppSwitcherView>
+        let items: [SwitcherEntry]
         // NSPanel can round the requested frame to display pixels. Keep the animation
         // clock and selection spring alive on displays with fractional coordinates.
-        if let panel, requestedFrame == frame, buttons == strip.buttons,
-           let host = panel.contentView as? NSHostingView<AppSwitcherView>, host.rootView.theme.id == theme.id {
-            // Preserve the running scene when only the selected app changes.
-            if host.rootView.selected != strip.selected { host.rootView.selected = strip.selected }
+        if let host, requestedFrame == frame, buttons == strip.buttons {
+            guard host.rootView.selected != strip.selected || host.rootView.appearance != appearance else { return }
+            items = host.rootView.entries
+        } else {
+            guard let entries = entries(for: strip) else { dismiss(); return }
+            items = entries
+            buttons = strip.buttons
+        }
+        let view = AppSwitcherView(size: strip.bounds.size, theme: Theme.all[appearance.theme]!,
+                                   entries: items, selected: strip.selected, appearance: appearance)
+        if let host, let panel {
+            host.rootView = view
+            if requestedFrame != frame {
+                panel.setFrame(frame, display: true)
+                requestedFrame = frame
+            }
             return
         }
-        guard let entries = entries(for: strip) else { dismiss(); return }
-        buttons = strip.buttons
 
         let p = panel ?? NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         if panel == nil {
@@ -212,8 +224,7 @@ import SwiftUI
             RunLoop.main.add(timer, forMode: .common)
             visibleCheck = timer
         }
-        let hosting = NSHostingView(rootView: AppSwitcherView(size: strip.bounds.size, theme: theme,
-                                                             entries: entries, selected: strip.selected))
+        let hosting = NSHostingView(rootView: view)
         hosting.sizingOptions = []
         p.contentView = hosting
         p.setFrame(frame, display: true)
@@ -247,6 +258,7 @@ struct AppSwitcherView: View {
     let entries: [SwitcherEntry]
     var selected: Int
     var time: Double? = nil
+    var appearance: SwitcherAppearance = .init()
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @State private var presented = false
 
@@ -261,20 +273,22 @@ struct AppSwitcherView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             SwitcherScene(theme: theme, size: size, focus: focus.midX / size.width,
-                          count: entries.count, time: time)
+                          count: entries.count, time: time, showBoat: appearance.showBoat)
             ZStack(alignment: .topLeading) {
                 // A soft fade keeps the name legible over patterned artwork without
                 // putting a second, competing selection shape under the icon.
-                let shade: Color = scheme == .dark ? .black : .white
-                DockShape(radius: theme.radius, pixel: theme.pixel)
-                    .fill(LinearGradient(colors: [.clear, shade.opacity(0.24), shade.opacity(0.38)],
-                                         startPoint: UnitPoint(x: 0.5, y: 1 - 46 / size.height),
-                                         endPoint: .bottom))
-                    .frame(width: size.width, height: size.height)
+                if appearance.showLabels {
+                    let shade: Color = scheme == .dark ? .black : .white
+                    DockShape(radius: theme.radius, pixel: theme.pixel)
+                        .fill(LinearGradient(colors: [.clear, shade.opacity(0.24), shade.opacity(0.38)],
+                                             startPoint: UnitPoint(x: 0.5, y: (captionY - 29) / size.height),
+                                             endPoint: .bottom))
+                        .frame(width: size.width, height: size.height)
+                }
                 ForEach(entries.indices, id: \.self) { index in
                     item(entries[index], selected: index == selected)
                 }
-                caption
+                if appearance.showLabels { caption }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .clipShape(DockShape(radius: theme.radius, pixel: theme.pixel))
@@ -289,10 +303,25 @@ struct AppSwitcherView: View {
         .onAppear { withAnimation(motion) { presented = true } }
     }
 
+    /// Fit the focused tile into the native button. Shrink inactive tiles instead
+    /// of magnifying across a neighbor's click target, even at 2× magnification.
+    private func tile(_ frame: CGRect, active: Bool) -> CGRect {
+        let limit = min(frame.width, frame.height, max(1, size.height - (appearance.showLabels ? 42 : 16)))
+        let magnify = appearance.magnifyOn && !active ? min(2, max(1.1, appearance.magnify)) : 1
+        let side = min(limit, min(128, max(56, appearance.iconSize))) / magnify
+        // Small icons can stay centered. For large icons reserve room for the
+        // caption under the row, including when it extends under adjacent apps.
+        let bottom = size.height - (appearance.showLabels ? 34 : 8)
+        let y = min(frame.midY - side / 2, bottom - side)
+        return CGRect(x: frame.midX - side / 2, y: y, width: side, height: side)
+    }
+
+    private var captionY: CGFloat { tile(focus, active: true).maxY + 17 }
+
     private var caption: some View {
         let name = entries[selected].name
         let measured = (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
-        let width = min(size.width - 36, min(260, ceil(measured.width) + 6))
+        let width = max(1, min(size.width - 36, min(260, ceil(measured.width) + 6)))
         let x = min(size.width - width / 2 - 18, max(width / 2 + 18, focus.midX))
         let shade: Color = scheme == .dark ? .black : .white
         return Text(verbatim: name)
@@ -302,18 +331,15 @@ struct AppSwitcherView: View {
             .shadow(color: shade.opacity(0.65), radius: 2, y: 1)
             .frame(width: width, height: 21)
             .background { Rectangle().fill(shade.opacity(0.42)).blur(radius: 9) }
-            .position(x: x, y: size.height - 17)
+            .position(x: x, y: captionY)
     }
 
     private func item(_ entry: SwitcherEntry, selected: Bool) -> some View {
-        let frame = entry.frame
-        let side = min(frame.width, frame.height, size.height - 42)
         let active = selected && (time != nil || presented || reducedMotion)
-        let scale = min(1.25, max(1.08, Store.shared.config.magnify))
-        let magnify = Store.shared.config.magnifyOn ? scale : 1
+        let frame = tile(entry.frame, active: active)
+        let side = frame.width
         let icon = theme.pixel ? Apps.shared.pixelated(entry.icon) : entry.icon
         let shape = DockShape(radius: min(side * 0.25, theme.tileRadius * 1.6), pixel: theme.pixel)
-        let lift = min(10, side * 0.09)
         return ZStack {
             shape.fill(theme.accent.opacity(0.2))
                 .overlay(shape.strokeBorder(theme.accent.opacity(0.8), lineWidth: 1.5))
@@ -323,17 +349,18 @@ struct AppSwitcherView: View {
                 .saturation(theme.icon == .mono && !selected ? 0 : 1)
                 .shadow(color: .black.opacity(active ? 0.32 : 0.18), radius: active ? 6 : 3, y: active ? 5 : 2)
                 .overlay(alignment: .topTrailing) {
-                    if let badge = entry.badge, !badge.isEmpty {
-                        Text(badge).font(.system(size: min(14, side * 0.15), weight: .bold))
-                            .lineLimit(1).foregroundStyle(.white).padding(.horizontal, 6)
-                            .frame(minWidth: 20, minHeight: 20)
+                    if appearance.badges, let badge = entry.badge, !badge.isEmpty {
+                        let height = min(20, max(13, side * 0.2))
+                        Text(badge).font(.system(size: height * 0.7, weight: .bold))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(.white).padding(.horizontal, height * 0.3)
+                            .frame(minWidth: height, minHeight: height)
                             .background(Color(hex: 0xE5372B), in: Capsule())
                             .padding(side * 0.05)
                     }
                 }
-                .scaleEffect(active ? 1 : 1 / magnify)
         }
         .frame(width: side, height: side)
-        .position(x: frame.midX, y: frame.midY - (active ? lift : 0))
+        .position(x: frame.midX, y: frame.midY)
     }
 }

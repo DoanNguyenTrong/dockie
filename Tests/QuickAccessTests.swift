@@ -70,8 +70,70 @@ import SwiftUI
             SwitcherEntry(name: entry.name, icon: entry.icon, badge: entry.badge,
                           frame: CGRect(x: 24 + 62 * i, y: 24, width: 56, height: 56))
         }
-        _ = render(.ben, entries: compact, selected: compact.count - 1)
+        try checkAppearance(entries, compact: compact, saveTo: save ? folder : nil)
         print("Passed animation, selection, single-app and compact layout tests.")
+    }
+
+    private static func checkAppearance(_ entries: [SwitcherEntry], compact: [SwitcherEntry], saveTo folder: URL?) throws {
+        func different(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep, in rect: CGRect? = nil) -> Int {
+            let whole = CGRect(x: 0, y: 0, width: a.pixelsWide, height: a.pixelsHigh)
+            return sampleCount(in: rect ?? whole) { x, y in a.colorAt(x: x, y: y) != b.colorAt(x: x, y: y) }
+        }
+        func bright(_ image: NSBitmapImageRep, in rect: CGRect) -> Int {
+            sampleCount(in: rect) { x, y in
+                image.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!.blueComponent > 0.55
+            }
+        }
+        let store = Store.shared
+        store.config.switcher = SwitcherAppearance(theme: .ben)
+        let river = render(.ben, entries: entries, appearance: store.config.switcher)
+        store.config.theme = .tau
+        store.config.iconSize = 32
+        store.config.magnifyOn = false
+        store.config.showLabels = false
+        store.config.showBoat = false
+        store.config.badges = false
+        let unchanged = render(.ben, entries: entries, appearance: store.config.switcher)
+        precondition(different(river, unchanged) == 0, "Dock settings changed the app switcher")
+        store.config.switcher.showBoat = false
+        let noBoat = render(.ben, entries: entries, appearance: store.config.switcher)
+        let skyline = CGRect(x: 4, y: 4, width: river.pixelsWide - 8, height: 64)
+        precondition(different(river, noBoat, in: skyline) > 10, "Boat preference had no effect")
+
+        var options = SwitcherAppearance(theme: .muc, iconSize: 128, magnify: 2)
+        let maximum = render(.muc, entries: entries, appearance: options)
+        options.magnifyOn = false
+        let uniform = render(.muc, entries: entries, appearance: options)
+        let finder = entries[0].frame.offsetBy(dx: 4, dy: 68)
+        let safari = entries[1].frame.offsetBy(dx: 4, dy: 68)
+        precondition(bright(uniform, in: finder) > 2 * bright(maximum, in: finder), "Missing magnification")
+        precondition(bright(maximum, in: safari) == bright(uniform, in: safari), "Focus exceeded configured size")
+        options.badges = false
+        let noBadges = render(.muc, entries: entries, appearance: options)
+        let messages = entries[4].frame.offsetBy(dx: 4, dy: 68)
+        precondition(different(uniform, noBadges, in: messages) > 10, "Badge preference had no effect")
+        options.iconSize = 56
+        options.magnifyOn = true
+        let minimum = render(.muc, entries: entries, appearance: options)
+        precondition(bright(minimum, in: safari) > 40 && bright(maximum, in: safari) > 3 * bright(minimum, in: safari),
+                     "Icon size did not change on the native target")
+        let name = CGRect(x: safari.minX, y: safari.midY + 34, width: safari.width, height: 22)
+        options.showLabels = false
+        let noLabel = render(.muc, entries: entries, appearance: options)
+        precondition(bright(minimum, in: name) > 5 && bright(noLabel, in: name) == 0, "Missing or misplaced label")
+
+        options = SwitcherAppearance(theme: .ben, iconSize: 128, magnifyOn: false)
+        let crowded = render(.ben, entries: compact, selected: compact.count - 1, appearance: options)
+        options.iconSize = 56
+        let fitted = render(.ben, entries: compact, selected: compact.count - 1, appearance: options)
+        precondition(different(fitted, crowded) == 0, "A large icon overflowed a compact native button")
+        if let folder {
+            for (name, image) in [("small", minimum), ("large", maximum), ("compact", crowded), ("uniform", uniform)] {
+                let output = folder.appendingPathComponent("switcher-\(name).png")
+                try image.representation(using: .png, properties: [:])!.write(to: output)
+            }
+        }
+        print("Passed independent appearance, icon limits, magnification, caption, badge and boat tests.")
     }
 
     private static func sampleApps() -> [SwitcherEntry] {
@@ -91,11 +153,12 @@ import SwiftUI
         }
     }
 
-    private static func render(_ id: ThemeID, entries: [SwitcherEntry], selected: Int = 1, time: Double = 0.25) -> NSBitmapImageRep {
+    private static func render(_ id: ThemeID, entries: [SwitcherEntry], selected: Int = 1, time: Double = 0.25,
+                               appearance: SwitcherAppearance = .init()) -> NSBitmapImageRep {
         let last = entries.last!.frame
         let size = CGSize(width: last.maxX + 24, height: last.maxY + 24)
         let view = AppSwitcherView(size: size, theme: Theme.all[id]!,
-                                   entries: entries, selected: selected, time: time)
+                                   entries: entries, selected: selected, time: time, appearance: appearance)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 1
         guard let image = renderer.cgImage else { preconditionFailure("Cannot render \(id)") }
