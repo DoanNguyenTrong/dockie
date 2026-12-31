@@ -38,6 +38,12 @@ On the first launch after upgrading, Dockie copies your previous switcher appear
 
 Dockie appears in Command+Tab while its Settings or Welcome window is open, even if **App Switcher** is off. When both windows are closed, Dockie leaves the switcher and stays available in the menu bar.
 
+## Arrange widgets
+
+In **Settings → Widgets**, select a workspace. **In Use** follows its dock order. **Available** lists the other widgets. Click a section’s arrow to collapse or expand it. Use **Add** or **Remove** even when the dock is off. Each workspace remembers widget sizes.
+
+With the dock enabled, drag a preview to the dock to place it. Drag a widget along the dock to reorder it or off the dock to remove it. The two sections update when you drop the widget. Press Escape to cancel.
+
 ## Full-screen apps and AI usage
 
 Dockie hides in full-screen spaces. Hold the pointer at the bottom edge to bring the dock back. During full-screen playback that covers the screen, Dockie also suppresses notification bounces.
@@ -80,6 +86,7 @@ Run these commands from the project root. The tests use temporary profiles, gene
 Tests/run.sh Tests/LocalizationTests.swift
 Tests/run.sh Tests/IntegrationTests.swift
 Tests/run.sh Tests/AppearanceTests.swift
+Tests/run.sh Tests/WidgetSectionsTests.swift --drag
 Tests/run.sh Tests/UpdaterTests.swift
 Tests/TinyASR.sh
 Tests/AppleSpeech.sh

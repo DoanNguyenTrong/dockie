@@ -26,7 +26,7 @@ Open **Settings** from the Dockie menu bar icon, even when both the dock and swi
 | **General** | Choose the language, login behavior, display placement, dock visibility and updates. |
 | **Appearance → Dock** | Pick a theme, change icon size and hover magnification, show names and pets, or turn off the dock. |
 | **Appearance → App Switcher** | Enable the ⌘Tab theme and choose its own icon size, magnification, badges and selected app name. Grant Accessibility so Dockie can follow the selection. macOS handles shortcuts and clicks. |
-| **Widgets** | Arrange music, weather, calendar, recordings, screen capture and other tools. The optional AI Usage widget reads usage limits through installed Claude Code and Codex tools. |
+| **Widgets** | See **In Use** in dock order and choose new widgets from **Available**. Each workspace has its own selection. The optional AI Usage widget reads usage limits through installed Claude Code and Codex tools. |
 | **Recordings** | Choose Telegram TinyASR or Apple Speech. Switch models and languages in the widget, or choose **Auto-detect**. Copy the text as you speak. |
 
 For **text only**, turn on **Auto-transcribe** and turn off **Save audio** before starting. **Discard audio** stops a Dockie recording, removes the audio and keeps the live transcript available to copy. Copy temporary text before starting another recording or quitting.
@@ -56,6 +56,7 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 
   macOS vẫn sắp xếp ứng dụng, xử lý phím tắt và nhận các cú bấm chuột. Nếu chưa có quyền Trợ năng hoặc Dockie không nhận diện được đầy đủ các ứng dụng, bảng ⌘Tab mặc định vẫn hiện. Dockie có mặt trong bảng này khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
 
+- **Tiện ích** — Mục **Đang dùng** theo thứ tự trên dock của không gian hiện tại. Mục **Có thể thêm** chứa các tiện ích còn lại. Bấm **Thêm** hoặc **Bỏ** để chuyển tiện ích giữa hai mục.
 - **Ghi âm** — Trong **Cài đặt → Ghi âm**, chọn mô hình và ngôn ngữ nói. Telegram TinyASR có sẵn tiếng Việt, Anh, Tây Ban Nha, Ý và Bồ Đào Nha. Apple Speech dùng các ngôn ngữ macOS hỗ trợ. Chọn **Tải về** nếu máy chưa có ngôn ngữ đó.
 - **Tự nhận diện** — Chọn **Ngôn ngữ → Tự nhận diện** ngay trong bảng ghi âm. Dockie dùng vài giây lời nói đầu tiên để chọn một ngôn ngữ cho cả bản ghi. TinyASR có sẵn tiếng Việt và tiếng Anh. Apple Speech cần ngôn ngữ đã cài trên máy.
 - **Chỉ lấy văn bản** — Bật **Tự chép lời** rồi tắt **Lưu âm thanh** để không tạo tệp ghi âm. Khi đang ghi bằng Dockie, bấm **Bỏ âm thanh** để dừng và xoá tệp đang ghi. Nếu đã bật chép lời, hãy sao chép văn bản trước khi ghi lần nữa hoặc thoát.
