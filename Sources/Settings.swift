@@ -68,7 +68,7 @@ struct LookTab: View {
                 if s.config.magnifyOn { LabeledContent("Mức phóng to") { HStack { Slider(value: $s.config.magnify, in: 1.1...2); Text("\(Int(s.config.magnify * 100))%").monospacedDigit().frame(width: 48, alignment: .trailing) } } }
                 Toggle("Hiện thú nuôi trên dock", isOn: Binding(get: { !Pets.shared.hidden }, set: { Pets.shared.hidden = !$0 }))
                 Toggle("Hiện tên khi rê chuột", isOn: $s.config.showLabels)
-            } footer: { Text("Nếu dock dài hơn màn hình, Dock Studio tự thu nhỏ biểu tượng cho vừa.") }
+            } footer: { Text("Nếu dock dài hơn màn hình, Dockie tự thu nhỏ biểu tượng cho vừa.") }
             ForEach(ThemeGroup.allCases) { g in Section(g.rawValue) { ThemeGrid(ids: g.ids).padding(.vertical, 6) } }
         }
     }
@@ -78,7 +78,7 @@ struct ReplaceToggle: View {
     @Bindable var s = Store.shared
     var body: some View {
         Toggle(isOn: Binding(get: { s.config.replaceDock }, set: { AppDelegate.shared.setReplace($0) })) {
-            Text("Thay Dock của macOS"); Text("Dock cũ ẩn đi và Dock Studio mở cùng máy. Tắt mục này hoặc thoát Dock Studio thì Dock cũ trở lại như trước.")
+            Text("Thay Dock của macOS"); Text("Dock cũ ẩn đi và Dockie mở cùng máy. Tắt mục này hoặc thoát Dockie thì Dock cũ trở lại như trước.")
         }.fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -113,7 +113,7 @@ struct DockTab: View {
                     Apps.shared.setBadges(v)
                 })) { Text("Số thông báo và danh sách cửa sổ"); Text("Cần quyền Trợ năng. Số lấy từ Dock macOS, danh sách cửa sổ nằm trong trình đơn chuột phải.") }
                 if s.config.badges { TimelineView(.periodic(from: .now, by: 2)) { _ in
-                    if !AXIsProcessTrusted() { HStack { Text("macOS chưa cho phép. Nếu Dock Studio đã có trong danh sách, xoá bằng nút trừ rồi thêm lại.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở phần Trợ năng") { openPrivacy("Accessibility") } } }
+                    if !AXIsProcessTrusted() { HStack { Text("macOS chưa cho phép. Nếu Dockie đã có trong danh sách, xoá bằng nút trừ rồi thêm lại.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở phần Trợ năng") { openPrivacy("Accessibility") } } }
                     else { Label("Đã được phép", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
                 }
                     Toggle(isOn: $s.config.ring) { Text("Nhảy khi có thông báo mới"); Text("Dock đang ẩn thì riêng biểu tượng nhảy lên từ mép dưới. Bấm vào để mở app.") }
@@ -178,7 +178,7 @@ struct GeneralTab: View {
                 LabeledContent("Bài trên trình duyệt", value: "Hỏi YouTube, SoundCloud tên kênh và ảnh bìa")
                 LabeledContent("Bìa đĩa Spotify", value: "Tải từ máy chủ ảnh của Spotify")
             }
-            Section { Button("Thoát Dock Studio") { NSApp.terminate(nil) } }
+            Section { Button("Thoát Dockie") { NSApp.terminate(nil) } }
         }
     }
 }
@@ -188,7 +188,7 @@ struct WelcomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Chào mừng tới Dock Studio").font(.system(size: 26, weight: .semibold))
+                Text("Chào mừng tới Dockie").font(.system(size: 26, weight: .semibold))
                 Text("Ứng dụng trong Dock của bạn đã có sẵn ở đây. Chọn một giao diện để bắt đầu.").font(.system(size: 14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ThemeGrid(ids: Theme.featured)

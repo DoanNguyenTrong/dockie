@@ -29,7 +29,7 @@ final class Popup {
         let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = .popUpMenu; p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]; p.hidesOnDeactivate = false; p.animationBehavior = .none
-        p.title = "Dock Studio"
+        p.title = "Dockie"
         let h = FirstClickView(rootView: PopFrame(kind: k, theme: Store.shared.theme) { [weak self] size in self?.fit(size) })
         h.sizingOptions = []; p.contentView = h; panel = p
         fit(h.fittingSize)
@@ -134,7 +134,7 @@ struct MusicPanel: View {
                     if m.hasTrack && m.hasLyrics { btn("quote.bubble\(showLyrics ? ".fill" : "")", 15, "Lời bài hát") { showLyrics.toggle(); if showLyrics { m.loadLyrics() } } }
                 }
             if m.hasTrack && !m.allowed {
-                Button(m.hasLyrics ? "Cho phép Dock Studio điều khiển \(m.source?.name ?? "trình phát")" : "Cho phép đọc tên bài từ \(m.source?.app ?? "trình phát")") { Script.permission(m.source!.id, ask: true) { s in if s == 0 { m.refresh() } else { openPrivacy("Automation") } } }.controlSize(.large)
+                Button(m.hasLyrics ? "Cho phép Dockie điều khiển \(m.source?.name ?? "trình phát")" : "Cho phép đọc tên bài từ \(m.source?.app ?? "trình phát")") { Script.permission(m.source!.id, ask: true) { s in if s == 0 { m.refresh() } else { openPrivacy("Automation") } } }.controlSize(.large)
             }
             if showLyrics && m.hasTrack && m.hasLyrics {
                 if m.lyrics.isEmpty { Text(m.lyricState).font(.system(size: 13)).foregroundStyle(Theme.dim).frame(height: 60).onChange(of: m.title, initial: true) { m.loadLyrics() } }
@@ -214,7 +214,7 @@ struct CalendarPanel: View {
                 }
                 Button("Mở Lịch") { if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") { Apps.shared.open(u.path); Popup.shared.close() } }
             } else {
-                Text("Cho Dock Studio đọc Lịch để thấy sự kiện kế tiếp ngay trên dock.").font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                Text("Cho Dockie đọc Lịch để thấy sự kiện kế tiếp ngay trên dock.").font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 Button(a.status == .notDetermined ? "Cho phép đọc Lịch" : "Mở phần quyền riêng tư") { a.ask() }.controlSize(.large)
             }
         }.frame(width: 290)
@@ -265,7 +265,7 @@ struct WeatherPanel: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Button { editing.toggle(); focus = editing } label: { HStack(spacing: 4) { Text(Store.shared.config.city.name).font(.system(size: 14, weight: .semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)) } }.buttonStyle(Ghost(pad: 4)).padding(.leading, -4)
                     Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(.system(size: 46, weight: .semibold)).monospacedDigit()
-                    Text(w.failed ? "Không tải được thời tiết. Dock Studio sẽ thử lại." : "\(Weather.text(w.code)), cảm giác \(Int(w.feels.rounded()))°").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(w.failed ? "Không tải được thời tiết. Dockie sẽ thử lại." : "\(Weather.text(w.code)), cảm giác \(Int(w.feels.rounded()))°").font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
                 Spacer()
                 Image(systemName: Weather.symbol(w.code, w.night)).symbolRenderingMode(Theme.skyMode).font(.system(size: 44)).padding(.top, 8)
@@ -354,7 +354,7 @@ struct ClipPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack { Text("Bảng nhớ tạm").font(.system(size: 15, weight: .semibold)); Spacer(); if !c.clips.isEmpty { Button("Xoá hết") { c.clips = [] }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) } }
             if c.clips.isEmpty {
-                Text(NSPasteboard.general.accessBehavior == .alwaysDeny ? "macOS đang chặn Dock Studio đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư." : "Chép một đoạn chữ, nó sẽ hiện ở đây. Dock Studio chỉ giữ trong bộ nhớ, thoát là mất.")
+                Text(NSPasteboard.general.accessBehavior == .alwaysDeny ? "macOS đang chặn Dockie đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư." : "Chép một đoạn chữ, nó sẽ hiện ở đây. Dockie chỉ giữ trong bộ nhớ, thoát là mất.")
                     .font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             } else {
                 ScrollView { VStack(spacing: 2) { ForEach(c.clips) { x in
@@ -378,7 +378,7 @@ struct FolderPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack { Text(Apps.shared.name(path)).font(.system(size: 15, weight: .semibold)); Spacer()
                 Button("Mở Finder") { NSWorkspace.shared.open(URL(fileURLWithPath: path)); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
-            if failed { Text("Dock Studio chưa được phép đọc thư mục này.").font(.system(size: 13)).foregroundStyle(Theme.dim); Button("Mở phần quyền riêng tư") { openPrivacy("FilesAndFolders") } }
+            if failed { Text("Dockie chưa được phép đọc thư mục này.").font(.system(size: 13)).foregroundStyle(Theme.dim); Button("Mở phần quyền riêng tư") { openPrivacy("FilesAndFolders") } }
             else if files.isEmpty { Text("Thư mục đang trống.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(82), spacing: 6), count: 4), alignment: .leading, spacing: 6) {
                 ForEach(files, id: \.url) { f in

@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if env["BEN_FPS"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { guard let c = self.docks.first else { return }; let n = c.frames, m = c.state.frame, u = clock(); c.worst = 0; c.slow = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { print(String(format: "nhịp %.0f, vẽ %.0f hình/giây, CPU %.1f%%, khung chậm nhất %.0f ms, %d khung trễ", Double(c.frames - n) / 6, Double(c.state.frame - m) / 6, Double(clock() - u) / 1e6 / 6 * 100, c.worst * 1000, c.slow)); fflush(stdout) } } }
         if let r = env["BEN_RING"] { for d in [2, 4.2, 7.7] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { self.docks.first?.pointer(NSPoint(x: 5, y: 900)); Apps.shared.badges[r] = "3"; self.docks.forEach { $0.ring(r) }; for p in self.docks.flatMap(\.pops) { print("NHAY", p.windowNumber, p.frame); fflush(stdout) } } } }
         if env["BEN_RECTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.recTest() } }
-        if env["BEN_FAKEREC"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { Capture.shared.since = Date(); Voice.shared.since = Date(); Voice.shared.levels = (0..<48).map { 0.15 + 0.8 * Ben.hash($0) } } }
+        if env["BEN_FAKEREC"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { Capture.shared.since = Date(); Voice.shared.since = Date(); Voice.shared.levels = (0..<48).map { 0.15 + 0.8 * Dockie.hash($0) } } }
         if env["BEN_SHOTRECT"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Capture.shared.shot(.full) } }
         if env["BEN_PICKTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { RegionPicker.selfTest() } }
         if env["BEN_SOAK"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.soak() } }
@@ -153,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func recordingChanged() {
         let on = Capture.shared.on || Voice.shared.on
-        item?.button?.image = NSImage(systemSymbolName: on ? "record.circle.fill" : "dock.rectangle", accessibilityDescription: on ? "Dock Studio đang ghi" : "Dock Studio")
+        item?.button?.image = NSImage(systemSymbolName: on ? "record.circle.fill" : "dock.rectangle", accessibilityDescription: on ? "Dockie đang ghi" : "Dockie")
         item?.button?.contentTintColor = on ? .systemRed : nil
     }
     func show(_ k: WidgetKind, key: Bool = false) {
@@ -201,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func buildMenuBar() {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "Dock Studio")
+        item.button?.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "Dockie")
         let m = NSMenu(); m.delegate = self; item.menu = m
     }
     func setReplace(_ on: Bool) {
@@ -214,14 +214,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let t { nav.tab = t }
         if settings == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.title = "Cài đặt Dock Studio"; w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
+            w.title = "Cài đặt Dockie"; w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
             w.isReleasedWhenClosed = false; w.delegate = self; w.center(); settings = w
         }
         Arranger.shared.editing = nav.tab == .widgets; NSApp.activate(); settings?.makeKeyAndOrderFront(nil); settings?.orderFrontRegardless(); docks.forEach { $0.sync() }
     }
     private func openWelcome() {
         let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        w.title = "Dock Studio"; w.contentViewController = NSHostingController(rootView: WelcomeView { [weak w] in w?.close() })
+        w.title = "Dockie"; w.contentViewController = NSHostingController(rootView: WelcomeView { [weak w] in w?.close() })
         w.isReleasedWhenClosed = false; w.delegate = self; w.center(); welcome = w
         NSApp.activate(); w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
     }
@@ -269,7 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let x = c.slot(id: "ws")!, p = CGPoint(x: x.x + 5, y: 30)
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("mở bảng", Popup.shared.isOpen)
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("bấm lần nữa để đóng", !Popup.shared.isOpen)
-        check("trình đơn ứng dụng", { let i = c.menu(c.slot(id: "a:" + a[3])).items; return i.contains { $0.submenu?.items.contains { $0.title == "Bỏ khỏi Dock" } == true } && !i.contains { $0.title.contains("Dock Studio") } }())
+        check("trình đơn ứng dụng", { let i = c.menu(c.slot(id: "a:" + a[3])).items; return i.contains { $0.submenu?.items.contains { $0.title == "Bỏ khỏi Dock" } == true } && !i.contains { $0.title.contains("Dockie") } }())
         let me = AXUIElementCreateApplication(getpid()), cmd = { (t: String, k: String, sub: Bool, on: Bool) in AppMenu.Cmd(title: t, key: k, enabled: on, marked: false, sub: sub ? me : nil, el: me) }
         check("lọc lệnh hay dùng của app", AppMenu.quick([cmd("New Tab", "T", false, true), cmd("New Window", "N", false, true), cmd("New Note", "", false, false), cmd("", "", false, true), cmd("Open File…", "O", false, true), cmd("Open Recent", "", true, true), cmd("Close Tab", "W", false, true)]).map(\.title) == ["New Tab", "New Window", "Open Recent"])
         let w = s.config.current; HotKeys.onNumber?(1); check("đổi không gian", s.config.current != w); HotKeys.onNext?()
@@ -495,7 +495,7 @@ extension AppDelegate: NSMenuDelegate {
         if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? "Hiện thú" : "Ẩn thú", Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
         if Updater.shared.step == .ready { m.act("Cài bản \(Updater.shared.release?.version ?? "") và mở lại", "arrow.down.circle") { Updater.shared.install() } }
         m.act("Cài đặt…", "gearshape") { self.openSettings() }.keyEquivalent = ","
-        m.act("Thoát Dock Studio", "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
+        m.act("Thoát Dockie", "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
     }
 }
 

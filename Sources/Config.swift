@@ -94,9 +94,16 @@ struct Config: Codable {
 @Observable final class Store {
     static let shared = Store()
     static let dir: URL = {
-        let base = ProcessInfo.processInfo.environment["BEN_HOME"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Ben")
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let custom = ProcessInfo.processInfo.environment["BEN_HOME"]
+        let base = custom.map { URL(fileURLWithPath: $0) } ?? support.appendingPathComponent("Dockie")
+        try? fm.createDirectory(at: base, withIntermediateDirectories: true)
+        // Import preferences once. Never take over another app's live Dock lock or backup.
+        let destination = base.appendingPathComponent("config.json")
+        if custom == nil, !fm.fileExists(atPath: destination.path) {
+            try? fm.copyItem(at: support.appendingPathComponent("Ben/config.json"), to: destination)
+        }
         return base
     }()
     private static var file: URL { dir.appendingPathComponent("config.json") }

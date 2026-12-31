@@ -194,7 +194,7 @@ struct SourcePickers: View {
 /// Điều khiển app Ghi âm (Voice Memos) qua một phím tắt. App đó không nhận tệp từ ngoài (lệnh nhập là lệnh nội bộ), nên để nó tự ghi.
 @Observable final class Memos {
     static let shared = Memos()
-    static let name = "Dock Studio Ghi âm"
+    static let name = "Dockie Voice Memos"
     var ready = false
     var note = ""
     @ObservationIgnored private var timer: Timer?
@@ -212,15 +212,21 @@ struct SourcePickers: View {
     /// Gọi bằng mã định danh: Shortcuts lưu tên với dấu tách rời nên gọi bằng tên sẽ không thấy.
     @ObservationIgnored private var id = ""
     @MainActor func check() async {
-        let want = Self.name.precomposedStringWithCanonicalMapping
-        let line = await Self.tool(["list", "--show-identifiers"], limit: 15).1.split(separator: "\n").map { String($0).precomposedStringWithCanonicalMapping }.first { $0.hasPrefix(want + " (") && $0.hasSuffix(")") }
-        id = line.map { String($0.dropFirst(want.count + 2).dropLast()) } ?? ""; ready = !id.isEmpty
+        let shortcuts = await Self.tool(["list", "--show-identifiers"], limit: 15).1.split(separator: "\n").map { String($0).precomposedStringWithCanonicalMapping }
+        id = ""
+        for name in [Self.name, "Dock Studio Ghi âm"] {
+            if let line = shortcuts.first(where: { $0.hasPrefix(name + " (") && $0.hasSuffix(")") }) {
+                id = String(line.dropFirst(name.count + 2).dropLast())
+                break
+            }
+        }
+        ready = !id.isEmpty
     }
     /// Mở hộp thoại thêm phím tắt của macOS, người dùng tự bấm đồng ý.
     @MainActor func install() async {
         note = ""
         guard let raw = Bundle.main.url(forResource: "nhap-ghi-am", withExtension: "shortcut") else { return }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dock-studio-phim-tat"), out = dir.appendingPathComponent(Self.name + ".shortcut")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dockie-phim-tat"), out = dir.appendingPathComponent(Self.name + ".shortcut")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); try? FileManager.default.removeItem(at: out)
         guard await Self.tool(["sign", "-i", raw.path, "-o", out.path]).0 == 0 else { note = "Không tạo được phím tắt. Máy cần đăng nhập iCloud để ký phím tắt."; return }
         NSWorkspace.shared.open(out); timer?.invalidate()
@@ -231,7 +237,7 @@ struct SourcePickers: View {
     }
     /// Voice Memos tự ghi và tự lưu. Phím tắt có đầu vào thì bắt đầu, không có thì dừng.
     @MainActor func start() async -> Bool {
-        let f = FileManager.default.temporaryDirectory.appendingPathComponent("dock-studio-ghi.txt")
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent("dockie-ghi.txt")
         guard ready, (try? Data("ghi".utf8).write(to: f)) != nil else { return false }
         return await Self.tool(["run", id, "-i", f.path], limit: 120).0 == 0      // lần đầu macOS hỏi quyền nên chờ lâu
     }

@@ -2,10 +2,10 @@
 
 Dành cho ai muốn sửa mã hoặc tự dựng app. Cần Xcode 26 trở lên.
 
-- `./build.sh` dựng app vào `~/Library/Caches/ben-build`.
-- `./build.sh install` dựng rồi cài vào `/Applications/Dock Studio.app`.
-- Cấu hình nằm ở `~/Library/Application Support/Ben/config.json`.
-- Nếu Dock macOS không trở lại, chạy `"/Applications/Dock Studio.app/Contents/MacOS/Ben" --restore-dock`.
+- `./build.sh` dựng app vào `~/Library/Caches/dockie-build`.
+- `./build.sh install` dựng rồi cài vào `/Applications/Dockie.app`.
+- Cấu hình nằm ở `~/Library/Application Support/Dockie/config.json`.
+- Nếu Dock macOS không trở lại, chạy `"/Applications/Dockie.app/Contents/MacOS/Dockie" --restore-dock`.
 
 Biến môi trường khi thử: `BEN_HOME` (cấu hình riêng), `BEN_DOCK_DOMAIN` (Dock giả), `BEN_HOUR` (giờ giả), `BEN_OPEN` (mở bảng), `BEN_SELFTEST=1`, `BEN_T` (mốc thời gian của cảnh), `BEN_AWAKE=1` (không cho cảnh nghỉ).
 
@@ -13,7 +13,7 @@ Dựng nhanh khi đang sửa: `FAST="-Onone -j8" ./build.sh`. Không cài và kh
 
 ## Chụp, quay, ghi âm
 
-⌃⌥S chụp một vùng, ⌃⌥R quay hoặc dừng quay, ⌃⌥M ghi âm hoặc dừng. Ảnh và phim nằm ở `~/Pictures/Dock Studio`, bản ghi âm ở `~/Music/Dock Studio`.
+⌃⌥S chụp một vùng, ⌃⌥R quay hoặc dừng quay, ⌃⌥M ghi âm hoặc dừng. Ảnh và phim nằm ở `~/Pictures/Dockie`, bản ghi âm ở `~/Music/Dockie`.
 
 ## Thú nuôi
 
@@ -53,26 +53,26 @@ Nhóm Lịch sử Việt Nam (bản 1.1): mảnh hình ở `History.swift`, `His
 
 Dùng `scoped`, đừng dùng `drawLayer`, trừ khi cần làm mờ: `drawLayer` mở thêm một lớp vẽ trên GPU cho từng mảnh hình.
 
-Xem hình mà không cần mở dock (`Ben` là tệp chạy trong gói app):
+Xem hình mà không cần mở dock (`Dockie` là tệp chạy trong gói app):
 
-- `Ben --swatches out.png` vẽ các ô chọn theme
-- `Ben --scene-sheet out.png 71 caurong tau` vẽ cảnh ở giây 71
-- `BEN_W=1000` kèm `--scene-sheet` để xem dock ngắn; `Ben --art-sheet out.png 3 x` vẽ mảnh hình của mười theme mới
-- `Ben --art-sheet out.png 2` và `Ben --pet-sheet out.png 2` vẽ từng mảnh hình và các con thú
-- `Ben --pet-panel out.png` vẽ bảng nuôi thú
-- `Ben --promo`, `--promo-tile`, `--promo-pet` xuất dock, tiện ích, thú nền trong suốt để làm ảnh giới thiệu (cú pháp ở đầu `Sources/Promo.swift`, luôn kèm `BEN_HOME` tạm)
+- `Dockie --swatches out.png` vẽ các ô chọn theme
+- `Dockie --scene-sheet out.png 71 caurong tau` vẽ cảnh ở giây 71
+- `BEN_W=1000` kèm `--scene-sheet` để xem dock ngắn; `Dockie --art-sheet out.png 3 x` vẽ mảnh hình của mười theme mới
+- `Dockie --art-sheet out.png 2` và `Dockie --pet-sheet out.png 2` vẽ từng mảnh hình và các con thú
+- `Dockie --pet-panel out.png` vẽ bảng nuôi thú
+- `Dockie --promo`, `--promo-tile`, `--promo-pet` xuất dock, tiện ích, thú nền trong suốt để làm ảnh giới thiệu (cú pháp ở đầu `Sources/Promo.swift`, luôn kèm `BEN_HOME` tạm)
 
 ## Ký và quyền
 
 `build.sh` ký bằng chứng chỉ Apple Development có sẵn trong máy, nhờ vậy quyền Trợ năng, quay màn hình và micro không mất sau mỗi lần cài. Máy không có chứng chỉ thì ký tạm, khi đó phải cấp lại quyền sau mỗi lần cài.
 
-Mission Control chạy trong tiến trình Dock của macOS nên không tắt hẳn Dock cũ được. Dock Studio thu nó còn cỡ 1 và tự hiện lên che khi Mission Control mở (`SystemDock.barShowing`).
+Mission Control chạy trong tiến trình Dock của macOS nên không tắt hẳn Dock cũ được. Dockie thu nó còn cỡ 1 và tự hiện lên che khi Mission Control mở (`SystemDock.barShowing`).
 
-Tệp chạy tên `Ben`, thư mục cài đặt là `~/Library/Application Support/Ben`. Kiểm tra số thông báo: `open -n "/Applications/Dock Studio.app" --args --badges /tmp/so.txt`.
+Tệp chạy tên `Dockie`, thư mục cài đặt là `~/Library/Application Support/Dockie`. Kiểm tra số thông báo: `open -n "/Applications/Dockie.app" --args --badges /tmp/so.txt`.
 
 ## Tiện ích
 
-Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên dock để đổi chỗ, kéo ra ngoài để bỏ. Cỡ từ 1×1 tới 4×1, lưu theo từng không gian (`Workspace.spans`). Cách bày từng cỡ ở `Sources/Tiles.swift`, kéo thả và bảng chọn ở `Sources/Arrange.swift`. Xem mọi cỡ: `Ben --tile-sheet out.png caurong`.
+Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên dock để đổi chỗ, kéo ra ngoài để bỏ. Cỡ từ 1×1 tới 4×1, lưu theo từng không gian (`Workspace.spans`). Cách bày từng cỡ ở `Sources/Tiles.swift`, kéo thả và bảng chọn ở `Sources/Arrange.swift`. Xem mọi cỡ: `Dockie --tile-sheet out.png caurong`.
 
 ## Ẩn hiện và kiểm tra
 - Dock bị giữ hiện khi: đang mở bảng, trình đơn, kéo thả, Mission Control, màn chào, hoặc Cài đặt đang ở phía trước tại mục Giao diện hay Tiện ích. Các mục Cài đặt khác không giữ dock.
@@ -82,7 +82,7 @@ Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên 
 ## Ghi âm, chụp, quay
 - `Sources/Audio.swift`: danh sách thiết bị, bộ ghi (micro qua AVCapture, tiếng máy qua ScreenCaptureKit, cả hai thì trộn), nối với app Ghi âm. "Đầu ra" ghi tiếng đang phát và đổi luôn loa của macOS.
 - Tiếng máy, chụp và quay cần quyền Ghi màn hình. Bật quyền xong app tự mở lại (`--can-capture` để hỏi, `--panel capture` để mở lại bảng, `--relaunch-test` để thử).
-- Chỉ ghi micro thì để Voice Memos tự ghi và tự lưu, qua phím tắt "Dock Studio Ghi âm" (`tools/shortcut.py`, ký lúc chạy): có đầu vào thì bắt đầu, không có thì dừng. Có tiếng máy thì Dock Studio tự ghi vào thư mục Nhạc. Lệnh nhập tệp `RCImportRecording` là lệnh nội bộ, Shortcuts không cho thêm. Gọi phím tắt bằng mã định danh vì tên bị lưu dạng dấu tách rời. `BEN_MEMOS=1` để thử khi có BEN_HOME. Không ghi thẳng vào thư mục dữ liệu của app đó.
+- Chỉ ghi micro thì để Voice Memos tự ghi và tự lưu, qua phím tắt "Dockie Voice Memos" (`tools/shortcut.py`, ký lúc chạy): có đầu vào thì bắt đầu, không có thì dừng. Có tiếng máy thì Dockie tự ghi vào thư mục Nhạc. Lệnh nhập tệp `RCImportRecording` là lệnh nội bộ, Shortcuts không cho thêm. Gọi phím tắt bằng mã định danh vì tên bị lưu dạng dấu tách rời. `BEN_MEMOS=1` để thử khi có BEN_HOME. Không ghi thẳng vào thư mục dữ liệu của app đó.
 - Thử: `BEN_SNDTEST=mic|may|mic+may|mic=<tên>`, `BEN_RECTEST=may+mic`, `BEN_SHOTRECT=x,y,w,h`, `BEN_NOACCESS=1` xem màn xin quyền. Chạy từ dòng lệnh sẽ mượn quyền của Terminal/Claude; muốn thử đúng quyền của app thì dùng `open -n --env`.
 
 ## Nhảy khi có thông báo

@@ -2,18 +2,18 @@ import AppKit
 import SwiftUI
 
 /// Xuất hình thật của dock, tiện ích và thú, nền trong suốt, để làm ảnh giới thiệu.
-/// `Ben --promo out.png caurong 624 137 3 a:Safari,a:Mail,-,w:clock:2,t`  dock dài ít nhất 624 điểm, cảnh ở giây 137, nét gấp 3
-/// `Ben --promo-tile out.png sonmai music:3 8`   `Ben --promo-pet out.png corgi sit 8`
+/// `Dockie --promo out.png caurong 624 137 3 a:Safari,a:Mail,-,w:clock:2,t`  dock dài ít nhất 624 điểm, cảnh ở giây 137, nét gấp 3
+/// `Dockie --promo-tile out.png sonmai music:3 8`   `Dockie --promo-pet out.png corgi sit 8`
 @MainActor enum Promo {
     static func sample() {
         let w = Weather.shared, st = SystemStats.shared
         w.temp = 24; w.code = 2; w.hours = (0..<6).map { .init(id: $0, label: "\(9 + $0)h", temp: 24 + Double($0), code: [2, 0, 0, 2, 3, 61][$0], night: false) }; w.days = [.init(id: 0, label: "", lo: 21, hi: 29, code: 2, rain: 0)]
-        st.cpu = 0.24; st.memUsed = st.memTotal * 0.58; st.diskFree = 54; st.diskTotal = 100; st.history = (0..<40).map { 0.3 + 0.2 * sin(Double($0) * 0.5) + 0.1 * Ben.hash($0) }
+        st.cpu = 0.24; st.memUsed = st.memTotal * 0.58; st.diskFree = 54; st.diskTotal = 100; st.history = (0..<40).map { 0.3 + 0.2 * sin(Double($0) * 0.5) + 0.1 * Dockie.hash($0) }
         Music.shared.title = "Mưa hiên"; Music.shared.artist = "Nhạc mẫu"; Music.shared.playing = true; Clipboard.shared.clips = [.init(text: "Họp nhóm thiết kế 9 giờ sáng thứ hai")]
     }
     /// Độ cao 0...1 của biểu tượng `n:Mail:3` đang nhảy.
     static var hop = 0.0
-    /// `Ben --promo-film <thư mục> hanoi 900 137 4 2 <các mục>`: 4 giây phim, 30 hình mỗi giây, từng khung là một PNG nền trong.
+    /// `Dockie --promo-film <thư mục> hanoi 900 137 4 2 <các mục>`: 4 giây phim, 30 hình mỗi giây, từng khung là một PNG nền trong.
     static func film(_ dir: String, _ id: ThemeID, _ minW: Double, _ t: Double, _ secs: Double, _ z: Double, _ spec: String) {
         for i in 0..<Int(secs * 30) { autoreleasepool { let e = Double(i) / 30; hop = Bell.lift(e - 0.6); dock("\(dir)/\(String(format: "%04d", i)).png", id, minW, t + e, z, spec) } }
     }

@@ -1,14 +1,12 @@
-![Dock Studio, miễn phí cho máy Mac](docs/bia.png)
-
-# Dock Studio
+# Dockie
 
 Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện ích và cả thú nuôi. Hoàn toàn miễn phí.
 
-**[Tải Dock Studio](https://github.com/kiichingo/dock-studio/releases/latest)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
+**[Tự dựng Dockie](#tự-dựng)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
 ![Mười giao diện lịch sử Việt Nam](docs/09-lich-su.png)
 
-![Dock Studio đang chạy với năm giao diện](docs/dock-studio.gif)
+![Dockie đang chạy với năm giao diện](docs/dock-studio.gif)
 
 | | | |
 |---|---|---|
@@ -25,11 +23,7 @@ Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện �
 
 ## Cài đặt
 
-1. Tải tệp `.zip` ở [trang tải](https://github.com/kiichingo/dock-studio/releases/latest), mở ra, kéo **Dock Studio** vào thư mục Applications.
-2. Mở app. Lần đầu macOS sẽ chặn vì app chưa được Apple xác nhận (chưa notarize).
-3. Vào **System Settings > Privacy & Security**, kéo xuống dưới, bấm **Open Anyway** cạnh dòng Dock Studio.
-
-Chỉ làm bước 3 nếu bạn tải từ đúng trang này. Muốn chắc hơn thì so mã SHA-256 ghi trong trang tải, hoặc đọc mã nguồn rồi tự dựng.
+Chạy `./build.sh install` để dựng và cài Dockie vào thư mục Applications.
 
 ## Quyền app xin
 
@@ -53,15 +47,15 @@ App không có tài khoản, không quảng cáo, không thu thập dữ liệu 
 
 ## Gỡ app
 
-Dock Studio chỉ đổi Dock của macOS khi bạn bật mục thay Dock. Khi thoát, app trả Dock về như cũ.
+Dockie chỉ đổi Dock của macOS khi bạn bật mục thay Dock. Khi thoát, app trả Dock về như cũ.
 
-1. Thoát Dock Studio từ biểu tượng trên thanh menu.
+1. Thoát Dockie từ biểu tượng trên thanh menu.
 2. Kéo app từ Applications vào Thùng rác.
 
 Nếu Dock của macOS vẫn nhỏ xíu hoặc bị ẩn, mở lại app rồi thoát, hoặc chạy lệnh này trước khi xoá:
 
 ```bash
-"/Applications/Dock Studio.app/Contents/MacOS/Ben" --restore-dock
+"/Applications/Dockie.app/Contents/MacOS/Dockie" --restore-dock
 ```
 
 Đã lỡ xoá app thì các lệnh dưới đưa cỡ và chế độ ẩn của Dock về mặc định của macOS:
@@ -81,4 +75,4 @@ Cần Xcode. Chạy `./build.sh`, hoặc `./build.sh install` để dựng rồi
 
 Thú nuôi và một số nhân vật dùng [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) của Microsoft, giấy phép MIT ([bản gốc](Assets/fluent/LICENSE.txt)). Phần còn lại vẽ riêng cho app.
 
-Dock Studio là dự án cá nhân, không liên quan tới Apple hay các thương hiệu có biểu tượng xuất hiện trong ảnh.
+Dockie là dự án cá nhân, không liên quan tới Apple hay các thương hiệu có biểu tượng xuất hiện trong ảnh.

@@ -15,8 +15,7 @@ import SwiftUI
     @ObservationIgnored private var checked = Date.distantPast
 
     private static let env = ProcessInfo.processInfo.environment
-    /// Gọi kho theo mã số để đổi tên tài khoản hay tên kho vẫn tìm thấy.
-    private static let feed = URL(string: env["BEN_FEED"] ?? "https://api.github.com/repositories/1517694046/releases/latest")!
+    private static let feed = URL(string: env["BEN_FEED"] ?? "https://api.github.com/repos/DoanNguyenTrong/dockie/releases/latest")!
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     static func newer(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
 
@@ -29,7 +28,7 @@ import SwiftUI
         return r
     }()
     /// Bản dựng riêng ký khác bản công khai thì chỉ báo có bản mới, không tự thay.
-    let canInstall = Bundle.main.bundleIdentifier == "app.dockstudio.mac" && rule != nil && FileManager.default.isWritableFile(atPath: Bundle.main.bundlePath) && !Bundle.main.bundlePath.contains("/AppTranslocation/")
+    let canInstall = Bundle.main.bundleIdentifier == "app.dockie.mac" && rule != nil && FileManager.default.isWritableFile(atPath: Bundle.main.bundlePath) && !Bundle.main.bundlePath.contains("/AppTranslocation/")
 
     // MARK: Tìm và tải
 
@@ -48,10 +47,10 @@ import SwiftUI
     @MainActor func check() async {
         guard step != .checking, step != .loading, step != .ready else { return }
         step = .checking; checked = Date()
-        var q = URLRequest(url: Self.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20); q.setValue("DockStudio", forHTTPHeaderField: "User-Agent")
+        var q = URLRequest(url: Self.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20); q.setValue("Dockie", forHTTPHeaderField: "User-Agent")
         guard let (d, _) = try? await URLSession.shared.data(for: q), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let tag = o["tag_name"] as? String,
               let page = (o["html_url"] as? String).flatMap(URL.init), let zip = (o["assets"] as? [[String: Any]] ?? []).compactMap({ ($0["browser_download_url"] as? String).flatMap(URL.init) }).first(where: { $0.pathExtension == "zip" })
-        else { step = .failed("Chưa hỏi được GitHub. Dock Studio sẽ thử lại sau."); return }
+        else { step = .failed("Chưa hỏi được GitHub. Dockie sẽ thử lại sau."); return }
         let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         guard Self.newer(v, than: Self.current) else { step = .latest; return }
         release = Release(version: v, zip: zip, page: page); step = .found
@@ -67,7 +66,7 @@ import SwiftUI
             let box = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: here, create: true)
             let app = try await Task.detached { try Self.open(tmp, in: box, version: r.version) }.value
             fresh = app; step = .ready
-        } catch { step = .failed((error as? Refused)?.why ?? "Tải bản \(r.version) chưa xong. Dock Studio sẽ thử lại sau.") }
+        } catch { step = .failed((error as? Refused)?.why ?? "Tải bản \(r.version) chưa xong. Dockie sẽ thử lại sau.") }
     }
     private struct Refused: Error { var why: String }
     private static func open(_ zip: URL, in box: URL, version: String) throws -> URL {
@@ -75,12 +74,12 @@ import SwiftUI
         do {
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); p.arguments = ["-x", "-k", zip.path, box.path]
             try p.run(); p.waitUntilExit()
-            let app = box.appendingPathComponent("Dock Studio.app")
-            guard p.terminationStatus == 0, let b = Bundle(url: app) else { throw Refused(why: "Tệp tải về bị hỏng. Dock Studio sẽ thử lại sau.") }
+            let app = box.appendingPathComponent("Dockie.app")
+            guard p.terminationStatus == 0, let b = Bundle(url: app) else { throw Refused(why: "Tệp tải về bị hỏng. Dockie sẽ thử lại sau.") }
             var code: SecStaticCode?
             guard let rule, SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
                   SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode), rule) == errSecSuccess
-            else { throw Refused(why: "Bản tải về không đúng chữ ký của Dock Studio nên đã bị bỏ.") }
+            else { throw Refused(why: "Bản tải về không đúng chữ ký của Dockie nên đã bị bỏ.") }
             // Số bản nằm trong phần đã ký, nên không thể đưa bản cũ ra giả làm bản mới.
             guard b.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version, newer(version, than: current) else { throw Refused(why: "Số bản trong tệp tải về không khớp nên đã bị bỏ.") }
             return app
@@ -135,11 +134,11 @@ struct LoginToggle: View {
     @State private var failed = false
     var body: some View {
         Toggle(isOn: Binding(get: { st == .enabled || st == .requiresApproval }, set: { failed = !SystemDock.setLogin($0); st = SystemDock.loginStatus })) {
-            Text("Mở Dock Studio cùng máy"); Text("Dock Studio tự mở mỗi khi bạn đăng nhập vào máy.")
+            Text("Mở Dockie cùng máy"); Text("Dockie tự mở mỗi khi bạn đăng nhập vào máy.")
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in st = SystemDock.loginStatus }
         if st == .requiresApproval || failed {
-            HStack { Text(failed ? "macOS chưa nhận. Bạn thêm Dock Studio trong mục Login Items giúp." : "macOS đang chờ bạn cho phép trong mục Login Items.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở Login Items") { SystemDock.openLoginItems() } }
+            HStack { Text(failed ? "macOS chưa nhận. Bạn thêm Dockie trong mục Login Items giúp." : "macOS đang chờ bạn cho phép trong mục Login Items.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở Login Items") { SystemDock.openLoginItems() } }
         }
     }
 }

@@ -37,7 +37,7 @@ final class BellPanel: NSPanel {
         isOpaque = false; backgroundColor = .clear; hasShadow = false; hidesOnDeactivate = false; isMovable = false; isReleasedWhenClosed = false; animationBehavior = .none
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 2)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        title = "Dock Studio"
+        title = "Dockie"
         let v = BellView(frame: NSRect(x: 0, y: 0, width: w, height: h)); v.tap = { [weak self] in guard let self else { return }; Apps.shared.open(self.path); done(self) }
         v.wantsLayer = true; contentView = v
         v.setAccessibilityElement(true); v.setAccessibilityRole(.button); v.setAccessibilityLabel("\(Apps.shared.name(path)) có thông báo mới")

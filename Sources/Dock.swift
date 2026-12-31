@@ -56,7 +56,7 @@ final class DockController: NSObject {
     private var last = 0.0, drawn = 0.0
     private var amp = 0.0, mx = 0.0, mouse = CGPoint(x: -999, y: 999), prevMouseX = -999.0
     private var inside = false, covered = false, edgeReveal = false
-    /// Mission Control đang mở: Dock Studio luôn hiện để che Dock cũ.
+    /// Mission Control đang mở: Dockie luôn hiện để che Dock cũ.
     var overview = false { didSet { if overview != oldValue { state.sink = overview ? 4 : 0; wake() } } }
     var menuOpen = false { didSet { sync() } }
     var forced: Bool { menuOpen || Popup.shared.owner === self || AppDelegate.shared.windowOpen || dropping || Arranger.shared.kind != nil }
@@ -79,7 +79,7 @@ final class DockController: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.hidesOnDeactivate = false; panel.isMovable = false; panel.acceptsMouseMovedEvents = true
         panel.ignoresMouseEvents = true; panel.animationBehavior = .none; panel.isReleasedWhenClosed = false
-        panel.title = "Dock Studio"
+        panel.title = "Dockie"
         NotificationCenter.default.addObserver(self, selector: #selector(seen), name: NSWindow.didChangeOcclusionStateNotification, object: panel)
         let v = DockContainer(controller: self); panel.contentView = v
         place(); rebuild()
@@ -454,7 +454,7 @@ final class DockController: NSObject {
             g.submenu = gs; g.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil); m.addItem(g)
         }
         m.addItem(.separator())
-        m.act("Cài đặt Dock Studio…", "gearshape") { AppDelegate.shared.openSettings() }
+        m.act("Cài đặt Dockie…", "gearshape") { AppDelegate.shared.openSettings() }
         return m
     }
 

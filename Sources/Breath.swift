@@ -24,7 +24,7 @@ enum Puff: Int {
     }
     private static func value(_ x: Double, _ y: Double, _ s: Int) -> Double {
         let i = Int(x.rounded(.down)), j = Int(y.rounded(.down)), u = x - Double(i), v = y - Double(j), a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v)
-        func q(_ p: Int, _ r: Int) -> Double { Ben.hash(p &* 57 &+ r, s) }
+        func q(_ p: Int, _ r: Int) -> Double { Dockie.hash(p &* 57 &+ r, s) }
         return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b
     }
     /// Vân nhiều tầng.
@@ -38,7 +38,7 @@ enum Puff: Int {
         let N = 88, seed = rawValue * 100 + n * 7, fire = self == .core || self == .flame || self == .dying, c = CGContext(data: nil, width: N, height: N, bitsPerComponent: 8, bytesPerRow: N * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         let d = c.data!.assumingMemoryBound(to: UInt8.self); var H = [Double](repeating: 0, count: N * N), D = H
         // Khói là nhiều khối tròn nhỏ chồng lên nhau, nhìn cuộn như súp lơ.
-        let balls: [(Double, Double, Double)] = [(0, 0, 0.6)] + (0..<20).map { j in let a = Double(j) * 2.4 + Ben.hash(j, seed), q = 0.2 + 0.44 * Ben.hash(j, seed + 1).squareRoot(); return (cos(a) * q, sin(a) * q, 0.18 + 0.17 * Ben.hash(j, seed + 2)) }
+        let balls: [(Double, Double, Double)] = [(0, 0, 0.6)] + (0..<20).map { j in let a = Double(j) * 2.4 + Dockie.hash(j, seed), q = 0.2 + 0.44 * Dockie.hash(j, seed + 1).squareRoot(); return (cos(a) * q, sin(a) * q, 0.18 + 0.17 * Dockie.hash(j, seed + 2)) }
         for y in 0..<N { for x in 0..<N { let X = Double(x) / Double(N) * 2 - 1, Y = Double(y) / Double(N) * 2 - 1, r = (X * X + Y * Y).squareRoot(); guard r < 1 else { continue }
             let e = min(1, (1 - r) * 5), v = Self.grain(X * 1.7 + 9, Y * 1.7 + 9, seed); if fire { D[y * N + x] = max(0, 1 - r * 1.12 + (v - 0.5) * 1.5) * e; continue }
             let A = X + (v - 0.5) * 0.34, B = Y + (Self.grain(X * 1.7 + 30, Y * 1.7 + 4, seed + 9) - 0.5) * 0.34; var top = 0.0, cover = 0.0

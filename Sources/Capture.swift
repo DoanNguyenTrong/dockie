@@ -8,7 +8,7 @@ import SwiftUI
 enum Media {
     static func dir(_ d: FileManager.SearchPathDirectory) -> URL {
         let base = ProcessInfo.processInfo.environment["BEN_HOME"] != nil ? Store.dir : FileManager.default.urls(for: d, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Dock Studio")
+        return base.appendingPathComponent("Dockie")
     }
     static let shots = dir(.picturesDirectory), voices = dir(.musicDirectory)
     static func new(_ prefix: String, _ ext: String, _ dir: URL) throws -> URL {
@@ -66,15 +66,15 @@ enum Media {
         }
     }
     private func restoreInput() { if let o = oldInput { _ = AudioIO.shared.useInput(o); oldInput = nil } }
-    /// Dock Studio tự ghi vào thư mục Nhạc.
+    /// Dockie tự ghi vào thư mục Nhạc.
     private func own() {
         guard cfg.voiceMic || cfg.voiceSystem else { fail("Chọn đầu vào hoặc đầu ra để ghi."); return }
-        if cfg.voiceSystem, !ScreenAccess.shared.ask() { fail("Để ghi tiếng của máy, Dock Studio cần quyền Ghi màn hình."); return }
+        if cfg.voiceSystem, !ScreenAccess.shared.ask() { fail("Để ghi tiếng của máy, Dockie cần quyền Ghi màn hình."); return }
         starting = true
         guard cfg.voiceMic else { begin(); return }
         // macOS hoãn hộp thoại xin quyền nếu ứng dụng không ở phía trước.
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }
-        AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async { ok ? self.begin() : self.fail("Dock Studio chưa được dùng micro.") } }
+        AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async { ok ? self.begin() : self.fail("Dockie chưa được dùng micro.") } }
     }
     private func begin() {
         Task { @MainActor in
@@ -161,7 +161,7 @@ enum Media {
 struct AccessNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Dock Studio cần quyền ghi màn hình (Screen & System Audio Recording). Bật công tắc cạnh tên Dock Studio, app sẽ tự mở lại để dùng được ngay.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Text("Dockie cần quyền ghi màn hình (Screen & System Audio Recording). Bật công tắc cạnh tên Dockie, app sẽ tự mở lại để dùng được ngay.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             Button("Mở phần Ghi màn hình") { ScreenAccess.shared.open() }
         }.onAppear { ScreenAccess.shared.wait() }
     }
@@ -251,7 +251,7 @@ enum ShotMode { case region, window, full }
     func contentSharingPickerStartDidFailWithError(_ e: Error) { DispatchQueue.main.async { self.fail(e) } }
 
     @MainActor private func begin(_ f: SCContentFilter, _ size: CGSize, _ scale: Double, _ r: CGRect?) async throws {
-        if cfg.recMic { if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }; guard await AVCaptureDevice.requestAccess(for: .audio) else { throw NSError(domain: "ben", code: 1, userInfo: [NSLocalizedDescriptionKey: "Dock Studio chưa được dùng micro. Chọn Không ghi ở Đầu vào hoặc cấp quyền trong Cài đặt hệ thống."]) } }
+        if cfg.recMic { if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }; guard await AVCaptureDevice.requestAccess(for: .audio) else { throw NSError(domain: "ben", code: 1, userInfo: [NSLocalizedDescriptionKey: "Dockie chưa được dùng micro. Chọn Không ghi ở Đầu vào hoặc cấp quyền trong Cài đặt hệ thống."]) } }
         let c = SCStreamConfiguration()
         c.width = max(2, Int(size.width * scale) / 2 * 2); c.height = max(2, Int(size.height * scale) / 2 * 2)
         if let r { c.sourceRect = r }
@@ -384,11 +384,11 @@ struct VoicePanel: View {
             } else { SourcePickers(mic: $st.config.voiceMic, system: $st.config.voiceSystem).disabled(v.starting); MemosRow() }
             if ScreenAccess.shared.missing && st.config.voiceSystem { AccessNote() }
             else if !v.error.isEmpty || v.denied && st.config.voiceMic {
-                Text(v.denied && st.config.voiceMic ? "Dock Studio chưa được dùng micro." : v.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                Text(v.denied && st.config.voiceMic ? "Dockie chưa được dùng micro." : v.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 if v.denied && st.config.voiceMic { Button("Mở phần Micro") { openPrivacy("Microphone") } }
             }
             Divider()
-            if v.files.isEmpty { Text(st.config.voiceMemos && Memos.shared.ready && !st.config.voiceSystem ? "Bản ghi sẽ nằm trong app Voice Memos." : "Bản ghi sẽ nằm trong thư mục Nhạc, mục Dock Studio.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
+            if v.files.isEmpty { Text(st.config.voiceMemos && Memos.shared.ready && !st.config.voiceSystem ? "Bản ghi sẽ nằm trong app Voice Memos." : "Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
             else {
                 VStack(spacing: 2) { ForEach(v.files, id: \.self) { u in
                     HStack(spacing: 4) {
@@ -434,7 +434,7 @@ struct CapturePanel: View {
             }
             if !c.error.isEmpty { Text(c.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
             Divider()
-            if c.files.isEmpty { Text("Ảnh và video sẽ nằm trong thư mục Ảnh, mục Dock Studio.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
+            if c.files.isEmpty { Text("Ảnh và video sẽ nằm trong thư mục Ảnh, mục Dockie.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
             else {
                 HStack { Text("Gần đây").font(.system(size: 13, weight: .semibold)); Spacer(); Button("Mở Finder") { NSWorkspace.shared.open(Media.shots); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 8), count: 4), spacing: 8) {

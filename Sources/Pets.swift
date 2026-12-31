@@ -55,7 +55,7 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox } }
     func actor(_ id: String) -> PetActor? { actors.first { $0.id == id } }
     private func edit(_ id: String, _ f: (inout PetData) -> Void) { if let i = st.config.pets.firstIndex(where: { $0.id == id }) { var d = st.config.pets[i]; f(&d); if d != st.config.pets[i] { st.config.pets[i] = d } } }
 
-    /// Bù thời gian lúc Dock Studio không chạy: coi như thú ngủ một nửa, và không bao giờ kiệt sức.
+    /// Bù thời gian lúc Dockie không chạy: coi như thú ngủ một nửa, và không bao giờ kiệt sức.
     func wakeUp() { for d in list { let s = min(86400 * 2, max(0, Date().timeIntervalSince(d.seen))); if s > 90 { edit(d.id) { $0.pass(s * 0.5, asleep: false); $0.pass(s * 0.5, asleep: true); $0.food = max($0.food, 15); $0.seen = Date() } } }; sync() }
     /// Ẩn hay hiện cả đàn trên dock. Lúc ẩn thú được nghỉ, hiện lại thì bù thời gian đã qua.
     var hidden: Bool { get { st.config.petsHidden } set {

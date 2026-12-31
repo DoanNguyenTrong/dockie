@@ -1,22 +1,21 @@
 #!/bin/zsh
-# Dựng Dock Studio.app vào ~/Library/Caches/ben-build. Thêm "install" để chép vào /Applications.
+# Dựng Dockie.app vào ~/Library/Caches/dockie-build. Thêm "install" để chép vào /Applications.
 # FAST="-Onone -j8" ./build.sh: dựng nhanh để xem hình, không dùng để cài.
 set -e
 cd "${0:A:h}"
-export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
-SDK=$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
-OUT=~/Library/Caches/ben-build; mkdir -p $OUT
-APP="$OUT/Dock Studio.app"
+SDK=$(xcrun --sdk macosx --show-sdk-path)
+OUT=~/Library/Caches/dockie-build; mkdir -p $OUT
+APP="$OUT/Dockie.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-xcrun swiftc -sdk $SDK -target arm64-apple-macos26.0 -swift-version 5 ${=FAST:--O -wmo} -parse-as-library Sources/*.swift -o "$APP/Contents/MacOS/Ben"
+xcrun swiftc -sdk "$SDK" -target arm64-apple-macos26.0 -swift-version 5 ${=FAST:--O -wmo} -parse-as-library Sources/*.swift -o "$APP/Contents/MacOS/Dockie"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>app.dockstudio.mac</string>
-<key>CFBundleName</key><string>Dock Studio</string>
-<key>CFBundleDisplayName</key><string>Dock Studio</string>
-<key>CFBundleExecutable</key><string>Ben</string>
+<key>CFBundleIdentifier</key><string>app.dockie.mac</string>
+<key>CFBundleName</key><string>Dockie</string>
+<key>CFBundleDisplayName</key><string>Dockie</string>
+<key>CFBundleExecutable</key><string>Dockie</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.1</string>
@@ -25,16 +24,16 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleEventsUsageDescription</key><string>Dock Studio cần quyền này để xem bài đang phát, điều khiển trình phát và dọn Thùng rác.</string>
-<key>NSMicrophoneUsageDescription</key><string>Dock Studio dùng micro khi bạn bấm ghi âm hoặc quay video kèm micro.</string>
-<key>NSCalendarsFullAccessUsageDescription</key><string>Dock Studio hiện sự kiện kế tiếp của bạn trên dock.</string>
-<key>NSDownloadsFolderUsageDescription</key><string>Dock Studio hiện các tệp mới nhất trong thư mục này.</string>
-<key>NSDocumentsFolderUsageDescription</key><string>Dock Studio hiện các tệp mới nhất trong thư mục này.</string>
-<key>NSDesktopFolderUsageDescription</key><string>Dock Studio hiện các tệp mới nhất trong thư mục này.</string>
+<key>NSAppleEventsUsageDescription</key><string>Dockie cần quyền này để xem bài đang phát, điều khiển trình phát và dọn Thùng rác.</string>
+<key>NSMicrophoneUsageDescription</key><string>Dockie dùng micro khi bạn bấm ghi âm hoặc quay video kèm micro.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Dockie hiện sự kiện kế tiếp của bạn trên dock.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Dockie hiện các tệp mới nhất trong thư mục này.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Dockie hiện các tệp mới nhất trong thư mục này.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Dockie hiện các tệp mới nhất trong thư mục này.</string>
 </dict></plist>
 P
 if [[ ! -f $OUT/AppIcon.icns || Sources/App.swift -nt $OUT/AppIcon.icns ]]; then
-  "$APP/Contents/MacOS/Ben" --icon $OUT/icon.png
+  "$APP/Contents/MacOS/Dockie" --icon $OUT/icon.png
   rm -rf $OUT/i.iconset; mkdir -p $OUT/i.iconset
   for s in 16 32 128 256 512; do
     sips -z $s $s $OUT/icon.png --out $OUT/i.iconset/icon_${s}x${s}.png >/dev/null
@@ -50,7 +49,7 @@ ID=${SIGN_ID:-$(security find-identity -v -p codesigning | awk '/Apple Developme
 codesign --force --timestamp=none --sign "${ID:--}" "$APP"
 echo "Xong: $APP"
 if [[ $1 == install ]]; then
-  pkill -f '^/Applications/.*MacOS/Ben$' || true   # Dock Studio tự trả Dock rồi thoát
-  sleep 3; D="/Applications/Dock Studio.app"; rm -rf "$D"; ditto "$APP" "$D"; open "$D"
-  echo "Đã cài vào /Applications/Dock Studio.app"
+  pkill -f '^/Applications/Dockie\.app/Contents/MacOS/Dockie$' || true   # Dockie tự trả Dock rồi thoát
+  sleep 3; D="/Applications/Dockie.app"; rm -rf "$D"; ditto "$APP" "$D"; open "$D"
+  echo "Đã cài vào /Applications/Dockie.app"
 fi

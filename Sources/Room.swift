@@ -6,7 +6,7 @@ enum RoomMode: String, Codable, CaseIterable {
     var title: String { switch self { case .full: "Trên cả cảnh và thú"; case .behind: "Giữa cảnh và thú"; case .snug: "Sát thanh dock"; case .none: "Không chừa" } }
 }
 
-/// macOS chỉ chừa chỗ cho Dock của chính nó, nên cửa sổ phóng to sẽ chạy xuống dưới Dock Studio.
+/// macOS chỉ chừa chỗ cho Dock của chính nó, nên cửa sổ phóng to sẽ chạy xuống dưới Dockie.
 /// Ở chế độ Luôn hiện, cửa sổ nào chạm đáy màn hình thì được co chiều cao lại cho vừa phía trên dock. Cần quyền Trợ năng.
 /// Chỉ đụng tới cửa sổ chạm đáy (phóng to, xếp nửa màn hình, xếp góc); cửa sổ người dùng tự kéo xuống thấp thì để yên.
 final class Room {
