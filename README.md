@@ -1,6 +1,39 @@
 # Dockie
 
-[English setup guide](docs/GETTING-STARTED.md) · [Kế hoạch triển khai](docs/PLAN.md)
+Give the Dock and the macOS **⌘Tab** app switcher different animated themes. Record audio or copy a live transcript from the Dock. Speech recognition runs on your Mac.
+
+**[English guide](docs/GETTING-STARTED.md)** · **[Tiếng Việt](#tiếng-việt)** · [Changelog](CHANGELOG.md) · [Project plan](docs/PLAN.md)
+
+## Try the development build
+
+Dockie 1.3 is available as source on [`dev`](https://github.com/DoanNguyenTrong/dockie/tree/dev). Use an Apple silicon Mac running macOS 26 or later, Xcode 26 or its Command Line Tools, Git and [Rust with Cargo](https://rustup.rs/).
+
+```bash
+git clone --branch dev --single-branch https://github.com/DoanNguyenTrong/dockie.git Dockie
+cd Dockie
+./build.sh
+open build/Dockie.app
+```
+
+The first build downloads the [TinyASR source and speech models](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84). Subsequent builds reuse the cache inside `build/`. To install the app in `/Applications`, quit your running copy and run `./build.sh install`.
+
+## Find your settings
+
+Open **Settings** from the Dockie menu bar icon, even when both the dock and switcher are disabled. To switch to English, choose **Chung → Ngôn ngữ → English**.
+
+| Where | What you can do |
+| --- | --- |
+| **General** | Choose the language, login behavior, display placement, dock visibility and updates. |
+| **Appearance → Dock** | Pick a theme, change icon size and hover magnification, show names and pets, or turn off the dock. |
+| **Appearance → App Switcher** | Enable the ⌘Tab theme and choose its own icon size, magnification, badges and selected app name. Grant Accessibility so Dockie can follow the selection. macOS handles shortcuts and clicks. |
+| **Widgets** | Arrange music, weather, calendar, recordings, screen capture and other tools. The optional AI Usage widget reads usage limits through installed Claude Code and Codex tools. |
+| **Recordings** | Choose Telegram TinyASR or Apple Speech. Switch models and languages in the widget, or choose **Auto-detect**. Copy the text as you speak. |
+
+For **text only**, turn on **Auto-transcribe** and turn off **Save audio** before starting. **Discard audio** stops a Dockie recording, removes the audio and keeps the live transcript available to copy. Copy temporary text before starting another recording or quitting.
+
+Dockie checks [stable GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases) for signed updates. Choose **Ask First**, **Update Automatically** or **Don’t Check** under **General → Updates**. Development commits are available by building from source.
+
+## Tiếng Việt
 
 Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có thể chọn giao diện động riêng cho thanh dock và bảng chuyển ứng dụng ⌘Tab của macOS.
 
@@ -17,7 +50,7 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 
 ## Bắt đầu
 
-- **Chung** đứng đầu thanh bên trong **Cài đặt**. Tại đây bạn có thể chọn Tiếng Việt hoặc English, chỉnh cách ẩn hiện dock, thay Dock của macOS, quản lý việc mở cùng máy và kiểm tra cập nhật. Bạn cũng có thể chọn ngôn ngữ ở màn hình chào.
+- **Chung** đứng đầu thanh bên trong **Cài đặt**. Tại đây bạn có thể chọn Tiếng Việt hoặc English, chỉnh cách ẩn hiện dock, thay Dock của macOS, chỉnh độ mượt của cảnh, quản lý việc mở cùng máy và kiểm tra cập nhật. Bạn cũng có thể chọn ngôn ngữ ở màn hình chào.
 - **Giao diện** có hai trang **Dock** và **Trình chuyển ứng dụng**. Mỗi trang có công tắc riêng và cho bạn chọn chủ đề, cỡ biểu tượng, mức phóng to, cách hiện tên ứng dụng và con thuyền ở cảnh Bến sông. Rê chuột qua các biểu tượng trong khung xem trước để thử.
 - **Trình chuyển ứng dụng** mặc định tắt. Bật tính năng này và cấp quyền **Trợ năng** cho Dockie để dùng giao diện đã chọn cho ⌘Tab, kể cả khi tắt dock. Các biểu tượng nằm trên một hàng. Bạn có thể hiện tên ứng dụng đang chọn bên dưới, phóng to biểu tượng đó và bật số thông báo riêng cho bảng ⌘Tab. Các cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
 
@@ -31,10 +64,12 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 ## Có gì trong app
 
 - **44 giao diện.** Mười trang sử Việt từ Lạc Long Quân, trống đồng, Âu Lạc, Bạch Đằng tới Chăm Pa và triều Nguyễn. Rồi Hà Nội, Sài Gòn, Điện Biên Phủ, Huế, Đà Lạt, Cầu Rồng, Tết, sơn mài, gạch bông, Cyberpunk, Đế chế, khủng long, không gian, và các bản kính tối giản.
-- **10 tiện ích trên dock.** Bài đang phát từ Spotify, Apple Music, YouTube, SoundCloud và các trình phát khác, lịch kèm âm lịch, đồng hồ, thời tiết, tình trạng máy, hẹn giờ tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, thú nuôi.
-- **Menu theo từng app.** Bấm chuột phải là có lệnh của chính app đó: cửa sổ mới, tab mới, mở gần đây và cả thanh menu.
+- **11 tiện ích trên dock.** Bài đang phát từ Spotify, Apple Music, YouTube, SoundCloud và các trình phát khác, lịch kèm âm lịch, đồng hồ, thời tiết, tình trạng máy, hẹn giờ tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, hạn mức Claude và Codex, thú nuôi.
+- **Menu theo từng app.** Bấm chuột phải là có lệnh của chính app đó, gồm cửa sổ mới, tab mới, mở gần đây và cả thanh menu.
 - **8 bạn thú.** Nuôi được ba con một lúc, sáu trò để chơi cùng.
 - Kéo thả để thêm, đổi chỗ, bỏ app và tiện ích, các biểu tượng trượt nhường chỗ cho nhau. Dock luôn hiện, tự ẩn, hoặc né cửa sổ. Cửa sổ nằm được giữa phong cảnh và thú.
+
+Khi bạn mở ứng dụng toàn màn hình, Dockie tự ẩn. Giữ con trỏ ở mép dưới màn hình để gọi dock lên.
 
 ## Cài đặt
 
@@ -58,7 +93,8 @@ App không có tài khoản, không quảng cáo, không thu thập dữ liệu 
 
 - Thời tiết: gửi toạ độ thành phố bạn chọn, hoặc tên thành phố bạn tìm, tới [Open-Meteo](https://open-meteo.com).
 - Nhạc: tải ảnh bìa. Bài phát trên YouTube, SoundCloud thì hỏi đúng trang đó tên kênh và ảnh bìa. Khi tìm lời thì gửi tên bài, ca sĩ, album tới [LRCLIB](https://lrclib.net). Địa chỉ các tab khác không được lưu hay gửi đi đâu.
-- Dockie kiểm tra các [bản phát hành ổn định trên GitHub](https://github.com/DoanNguyenTrong/dockie/releases). Vào **Cài đặt → Chung → Cập nhật** để kiểm tra ngay hoặc tắt cập nhật tự động. Trước khi cài, Dockie đối chiếu chữ ký, mã định danh ứng dụng và phiên bản.
+- Dockie kiểm tra các [bản phát hành ổn định trên GitHub](https://github.com/DoanNguyenTrong/dockie/releases). Vào **Cài đặt → Chung → Cập nhật** để kiểm tra ngay, chọn hỏi trước khi cài, tự động cài hoặc tắt kiểm tra. Trước khi cài, Dockie đối chiếu chữ ký, mã định danh ứng dụng và phiên bản.
+- Khi bạn thêm tiện ích **Hạn mức AI**, Dockie hỏi các công cụ Claude Code và Codex trên máy để hiện mức sử dụng và thời gian làm mới. Các công cụ này dùng tài khoản đã đăng nhập để hỏi dịch vụ tương ứng.
 
 ## Gỡ app
 
@@ -84,9 +120,9 @@ killall Dock
 
 ## Tự dựng
 
-Dockie chưa có bản phát hành ổn định trên GitHub. Để tự dựng, bạn cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).
+Dockie 1.3 hiện có trên nhánh [dev](https://github.com/DoanNguyenTrong/dockie/tree/dev). Để tự dựng, bạn cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).
 
-Từ thư mục gốc của dự án, chạy `./build.sh` để tạo `build/Dockie.app`, rồi chạy `open build/Dockie.app` để mở ứng dụng. Dùng `./build.sh install` để dựng và cài vào `/Applications`. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
+Lấy mã nguồn từ **nhánh dev** bằng [các lệnh ở trên](#try-the-development-build). Từ thư mục gốc của dự án, chạy `./build.sh` để tạo `build/Dockie.app`, rồi chạy `open build/Dockie.app` để mở ứng dụng. Dùng `./build.sh install` để dựng và cài vào `/Applications`. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
 
 ## Nguồn hình
 
