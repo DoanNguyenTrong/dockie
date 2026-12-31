@@ -93,12 +93,30 @@ struct Config: Codable {
     var voiceSystem = false
     var voiceMemos = true      // đưa bản ghi vào app Ghi âm của macOS
     var autoTranscribe = false
+    var saveRecordingAudio = true
     var speechEngine = SpeechEngine.tinyASR
     var tinyASRModel = TinyASRModel.vi
     var appleSpeechLanguage = "en-US"
+    var autoDetectEngines: Set<SpeechEngine> = []
     var speechModel: SpeechModel {
-        speechEngine == .tinyASR ? .tinyASR(tinyASRModel) : .apple(appleSpeechLanguage)
+        get {
+            if autoDetectEngines.contains(speechEngine) { return .automatic(speechEngine) }
+            return speechEngine == .tinyASR ? .tinyASR(tinyASRModel) : .apple(appleSpeechLanguage)
+        }
+        set {
+            speechEngine = newValue.engine
+            switch newValue {
+            case .automatic: autoDetectEngines.insert(speechEngine)
+            case .tinyASR(let model):
+                autoDetectEngines.remove(.tinyASR)
+                tinyASRModel = model
+            case .apple(let id):
+                autoDetectEngines.remove(.apple)
+                appleSpeechLanguage = id
+            }
+        }
     }
+    var textOnly: Bool { autoTranscribe && !saveRecordingAudio }
     var useVoiceMemos: Bool { voiceMemos && voiceMic && !voiceSystem && !autoTranscribe }
     var recCursor = true
     var addedCapture = false

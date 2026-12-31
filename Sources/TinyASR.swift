@@ -50,8 +50,8 @@ enum TinyASR {
     }
 
     /// Consume 16 kHz mono PCM. Each update replaces the entire previous preview.
-    @concurrent static func stream(_ input: AsyncStream<[Float]>, model: TinyASRModel,
-                                   update: @escaping @Sendable (String) -> Void) async throws {
+    @concurrent static func stream<Input: AsyncSequence & Sendable>(_ input: Input, model: TinyASRModel,
+                                   update: @escaping @Sendable (String) -> Void) async throws where Input.Element == [Float] {
         let models = try load(model)
         defer { tinyasr_free(models) }
         try Task.checkCancellation()
@@ -93,7 +93,7 @@ enum TinyASR {
 
         // Bound cancellation latency even when the producer delivers a large buffer.
         let chunk = max(1, Int(tinyasr_chunk_ms(models))) * 16
-        for await samples in input {
+        for try await samples in input {
             try Task.checkCancellation()
             try samples.withUnsafeBufferPointer { pcm in
                 guard let base = pcm.baseAddress else { return }
@@ -135,6 +135,7 @@ enum TinyASR {
             try await readAudio(url) { samples, count in
                 tinyasr_file_push(file, samples, count)
                 try drain()
+                return true
             }
         } catch let error as TinyASRError {
             throw error
@@ -151,7 +152,8 @@ enum TinyASR {
 
     /// Decode AAC and mix all audio tracks (including the recorder's fallback MOV)
     /// to 16 kHz mono floats, without holding the whole recording in memory.
-    private static func readAudio(_ url: URL, consume: (UnsafePointer<Float>, Int) throws -> Void) async throws {
+    /// A detector can stop decoding as soon as it identifies the language.
+    static func readAudio(_ url: URL, consume: (UnsafePointer<Float>, Int) throws -> Bool) async throws {
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         guard !tracks.isEmpty else { throw TinyASRError.audio }
@@ -166,12 +168,13 @@ enum TinyASR {
         defer { reader.cancelReading() }
         while let sample = try await provider.next() {
             try Task.checkCancellation()
-            try sample.withUnsafeSampleBuffer { buffer in
+            let more = try sample.withUnsafeSampleBuffer { buffer in
                 try buffer.withAudioBufferList(flags: .audioBufferListAssure16ByteAlignment) { audio, _ in
                     guard audio.count == 1, let bytes = audio[0].mData else { throw TinyASRError.audio }
-                    try consume(bytes.assumingMemoryBound(to: Float.self), Int(audio[0].mDataByteSize) / MemoryLayout<Float>.size)
+                    return try consume(bytes.assumingMemoryBound(to: Float.self), Int(audio[0].mDataByteSize) / MemoryLayout<Float>.size)
                 }
             }
+            if !more { break }
         }
     }
 }

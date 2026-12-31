@@ -113,8 +113,10 @@ struct SpeechPickers: View {
             ForEach(SpeechEngine.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         if store.config.speechEngine == .tinyASR {
-            row(languageLabel, "globe", $store.config.tinyASRModel) {
-                ForEach(TinyASRModel.allCases, id: \.self) { Text($0.title).tag($0) }
+            row(languageLabel, "globe", $store.config.speechModel) {
+                Text(tr("Tự nhận diện", "Auto-detect")).tag(SpeechModel.automatic(.tinyASR))
+                Divider()
+                ForEach(TinyASRModel.allCases, id: \.self) { Text($0.title).tag(SpeechModel.tinyASR($0)) }
             }
         } else {
             appleLanguages
@@ -125,14 +127,21 @@ struct SpeechPickers: View {
         Group {
             if let languages, !languages.isEmpty {
                 let chosen = store.config.appleSpeechLanguage
-                row(languageLabel, "globe", $store.config.appleSpeechLanguage) {
+                row(languageLabel, "globe", $store.config.speechModel) {
+                    Text(tr("Tự nhận diện", "Auto-detect")).tag(SpeechModel.automatic(.apple))
+                    Divider()
                     ForEach(languages) { language in
-                        Text(name(language.id) + (language.installed ? "" : " ↓")).tag(language.id)
+                        Text(name(language.id) + (language.installed ? "" : " ↓")).tag(SpeechModel.apple(language.id))
                     }
                 }
                 .disabled(download != nil)
                 .onChange(of: chosen) { failed = false }
-                if languages.first(where: { $0.id == chosen })?.installed != true {
+                if store.config.speechModel.automatic {
+                    Text(tr("Chỉ nhận diện các ngôn ngữ Apple đã cài trên máy.",
+                            "Auto-detect uses installed Apple languages."))
+                        .foregroundStyle(compact ? Theme.dim : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if languages.first(where: { $0.id == chosen })?.installed != true {
                     HStack {
                         Text(failed ? TranscriptionFailure.download.message : tr("Cần tải mô hình từ Apple một lần.", "Download this model once from Apple."))
                             .foregroundStyle(compact ? Theme.dim : .secondary)
@@ -179,6 +188,7 @@ struct TranscriptDetail: View {
     private let transcripts = Transcripts.shared
     @State private var text = ""
     @State private var readFailed = false
+    @State private var detectedModel: SpeechModel?
     @State private var refresh = 0
     @State private var textHeight: CGFloat = 0
 
@@ -196,6 +206,7 @@ struct TranscriptDetail: View {
     var body: some View {
         let busy = transcripts.contains(request)
         let draft = transcripts.drafts[request]
+        let detected = transcripts.detected[request] ?? detectedModel
         let unsaved = transcripts.unsaved[request]
         let voice = Voice.shared
         VStack(alignment: .leading, spacing: 10) {
@@ -209,7 +220,7 @@ struct TranscriptDetail: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([request.audio]) } label: {
                         Image(systemName: "folder")
                     }.accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
-                    Text(request.model.title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text((detected ?? request.model).title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 if busy {
@@ -228,6 +239,9 @@ struct TranscriptDetail: View {
                         transcripts.enqueue(request)
                     }.buttonStyle(.borderedProminent)
                 }
+            }
+            if compact, let detected {
+                Text(detected.title).font(.caption).foregroundStyle(.secondary)
             }
             if let failure = transcripts.failures[request] {
                 Text(failure.message).foregroundStyle(.secondary)
@@ -260,12 +274,16 @@ struct TranscriptDetail: View {
         .task(id: busy ? -1 : refresh) {
             guard !busy else { return }
             text = ""
+            detectedModel = nil
             readFailed = false
             if let unsaved { text = unsaved; return }
             guard FileManager.default.fileExists(atPath: request.output.path) else { return }
-            let saved = await Task.detached { [request] in try? String(contentsOf: request.output, encoding: .utf8) }.value
+            let (saved, detected) = await Task.detached { [request] in
+                (try? String(contentsOf: request.output, encoding: .utf8), request.detectedModel)
+            }.value
             guard !Task.isCancelled else { return }
             text = saved ?? ""
+            detectedModel = detected
             readFailed = text.isEmpty
         }
     }

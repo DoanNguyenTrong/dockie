@@ -64,8 +64,8 @@ enum AppleSpeech {
 
     /// The recording pipeline supplies mono 16 kHz Float samples. Convert on demand
     /// so a long recording doesn't build up a second queue of audio buffers.
-    @concurrent static func stream(_ input: AsyncStream<[Float]>, language id: String,
-                                   update: @escaping @Sendable (String) -> Void) async throws {
+    @concurrent static func stream<Input: AsyncSequence & Sendable>(_ input: Input, language id: String,
+                                   update: @escaping @Sendable (String) -> Void) async throws where Input.Element == [Float] {
         guard try await language(id).installed else { throw AppleSpeechError.notInstalled }
         let module = SpeechTranscriber(locale: Locale(identifier: id), preset: .progressiveTranscription)
         guard let format = await module.availableCompatibleAudioFormats.first(where: {
