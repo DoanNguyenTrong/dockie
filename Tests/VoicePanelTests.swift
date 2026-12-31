@@ -109,6 +109,25 @@ import SwiftUI
         let samples = try speech(in: URL(fileURLWithPath: home))
         let voice = Voice.shared
         let levels = voice.levels
+        let step = samples.count / levels.count
+        let waveform = levels.indices.map { i in
+            Double(samples[(i * step)..<((i + 1) * step)].map(abs).max() ?? 0)
+        }
+
+        // The recording is still open. Only its current words should be selectable.
+        func waitForWord(_ word: String, in live: LiveTranscript) {
+            for _ in 0..<200 {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                precondition(live.failure == nil, "Live speech failed: \(String(describing: live.failure))")
+                let text = live.text
+                if text.localizedCaseInsensitiveContains(word), selectableText(host) == [text] {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+                    if live.text == text { return }
+                }
+            }
+            preconditionFailure("Missing live word \(word) in \(selectableText(host))")
+        }
+
         do {
             let (input, audio) = AsyncStream<[Float]>.makeStream()
             let live = LiveTranscript(model: store.config.speechModel, input: input)
@@ -122,30 +141,14 @@ import SwiftUI
                 voice.levels = levels
             }
 
-            // The recording is still open. Only its current words should be selectable.
-            func waitForWord(_ word: String) {
-                for _ in 0..<200 {
-                    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-                    precondition(live.failure == nil, "Live speech failed: \(String(describing: live.failure))")
-                    let text = live.text
-                    if text.localizedCaseInsensitiveContains(word), selectableText(host) == [text] {
-                        RunLoop.main.run(until: Date().addingTimeInterval(0.25))
-                        if live.text == text { return }
-                    }
-                }
-                preconditionFailure("Missing live word \(word) in \(selectableText(host))")
-            }
             let split = 2 * 16_000
             audio.yield(Array(samples.prefix(split)))
-            waitForWord("weather")
+            waitForWord("weather", in: live)
             let first = live.text
             audio.yield(Array(samples.dropFirst(split)))
             audio.yield(Array(repeating: 0, count: 16_000))
-            let step = samples.count / levels.count
-            voice.levels = levels.indices.map { i in
-                Double(samples[(i * step)..<((i + 1) * step)].map(abs).max() ?? 0)
-            }
-            waitForWord("park")
+            voice.levels = waveform
+            waitForWord("park", in: live)
             precondition(voice.on && live.text != first && live.text.localizedCaseInsensitiveContains("weather"))
             try expect(live.text, "live")
             precondition(TranscriptDetail.copy(selectableText(host)[0], to: pasteboard))
@@ -153,6 +156,77 @@ import SwiftUI
         }
         try expect(brief, "after-live")
         print("Passed live recording text updates, full-text copy before stream finish and history restoration.")
+
+        // Keep an existing Auto result selected to verify that clearing a temporary
+        // transcript restores the same history row without starting a new job.
+        let auto = TranscriptRequest(audio: latest, model: .automatic(.tinyASR))
+        try auto.save(brief, detectedModel: .tinyASR(.en))
+        store.config.speechModel = auto.model
+        try expect(brief, "auto")
+        let history = Set(voice.files)
+        let saved = try Set(FileManager.default.contentsOfDirectory(atPath: Media.voices.path))
+        for discard in [true, false] {
+            store.config.saveRecordingAudio = discard
+            let url = store.config.textOnly ? nil : try Media.new("Recording", "m4a", Media.voices)
+            let input = LiveAudio(mic: true, system: false)
+            let recorder = try SoundRecorder(testURL: url, mic: true, system: false, live: input)
+            let preview = LiveTranscript(model: store.config.speechModel, input: input.samples)
+            voice.recordingBegan(recorder, url: url, transcript: preview)
+            precondition(voice.on && voice.canDiscardAudio == discard && recorder.testOutput == url)
+
+            // Feed the real recorder and mixer, without asking for an input device.
+            for i in stride(from: 0, to: samples.count, by: 3200) {
+                recorder.testAppend(try packet(samples[i..<min(i + 3200, samples.count)]), system: false)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.025))
+            }
+            if discard {
+                waitForWord("weather", in: preview)
+                voice.levels = waveform
+                try expect(preview.text, "discard-recording")
+                voice.stop(discardAudio: true)
+            } else {
+                // Stop without waiting for detection. The final words must still be flushed.
+                voice.stop()
+            }
+            for _ in 0..<400 {
+                if !voice.starting && voice.textResult != nil { break }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            }
+            precondition(!voice.starting && !voice.on && voice.live == nil && voice.textResult === preview)
+            precondition(preview.detectedModel == .tinyASR(.en) && preview.failure == nil)
+            let text = preview.text
+            precondition(text.localizedStandardContains("weather") && text.localizedStandardContains("park"),
+                         "Incomplete transcript: \(text)")
+            let remaining = try Set(FileManager.default.contentsOfDirectory(atPath: Media.voices.path))
+            precondition(recorder.savedURL == nil && remaining == saved, "Audio or transcript file left behind")
+            precondition(Set(voice.files) == history && queue.selected == latest && queue.drafts.isEmpty)
+
+            panel.orderOut(nil)
+            panel.orderBack(nil)
+            try expect(text, discard ? "discarded" : "text-only")
+            precondition(TranscriptDetail.copy(selectableText(host)[0], to: pasteboard))
+            precondition(pasteboard.string(forType: .string) == text)
+            voice.textResult = nil
+            try expect(brief, "restored-history")
+        }
+        print("Passed automatic language detection, audio discard, text-only copy and history restoration.")
+    }
+
+    private static func packet(_ samples: ArraySlice<Float>) throws -> CMSampleBuffer {
+        let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+        let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
+        pcm.frameLength = pcm.frameCapacity
+        samples.withUnsafeBufferPointer {
+            pcm.floatChannelData![0].update(from: $0.baseAddress!, count: $0.count)
+        }
+        let timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 16_000),
+                                        presentationTimeStamp: CMTime(value: Int64(samples.startIndex), timescale: 16_000),
+                                        decodeTimeStamp: .invalid)
+        let sample = try CMSampleBuffer(dataBuffer: nil, formatDescription: format.formatDescription,
+                                        numSamples: samples.count, sampleTimings: [timing], sampleSizes: [])
+        try sample.setDataBuffer(fromAudioBufferList: pcm.audioBufferList)
+        try sample.setDataReadiness(.ready)
+        return sample
     }
 
     private static func speech(in folder: URL) throws -> [Float] {
