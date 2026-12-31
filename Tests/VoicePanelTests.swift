@@ -16,16 +16,20 @@ import SwiftUI
 
         // Saved sidecars let the popup run without microphone, speech recognition or personal files.
         let brief = "Please send the revised design on Friday.\nWe’ll review it together at 10 am."
+        let vietnamese = "Hãy gửi bản thiết kế mới vào thứ Sáu."
+        let apple = "Send the revised design on Friday. We'll review it at ten."
         let long = String(repeating: "Hãy gửi bản thiết kế mới vào thứ Sáu. Chúng ta sẽ cùng xem lại lúc 10 giờ.\n", count: 12)
-        func recording(_ name: String, _ text: String) throws -> URL {
-            let url = try Media.new(name, "m4a", Media.voices)
+        func recording(_ text: String, _ language: TinyASRModel) throws -> URL {
+            let url = try Media.new("Recording", "m4a", Media.voices)
             try Data().write(to: url)
-            try TranscriptRequest(audio: url, model: store.config.speechModel).save(text)
+            try TranscriptRequest(audio: url, model: .tinyASR(language)).save(text)
             return url
         }
-        let older = try recording("Recording", long)
-        _ = try recording("Recording", "Another recording.")
-        let latest = try recording("Recording", brief)
+        let older = try recording(long, .vi)
+        _ = try recording("Another recording.", .en)
+        let latest = try recording(brief, .en)
+        try TranscriptRequest(audio: latest, model: .tinyASR(.vi)).save(vietnamese)
+        try TranscriptRequest(audio: latest, model: .apple("en-US")).save(apple)
         queue.selected = latest
 
         let panel = KeyPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -57,7 +61,8 @@ import SwiftUI
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             host.layoutSubtreeIfNeeded()
             precondition(selectableText(host) == expected, "Unexpected selectable transcript in \(name): \(selectableText(host))")
-            precondition(!queue.isBusy, "Displaying an existing transcript must not restart recognition")
+            precondition(!queue.isBusy && queue.waiting.isEmpty && queue.failures.isEmpty,
+                         "Changing a speech preference must not start recognition")
             if CommandLine.arguments.contains("--render") {
                 let dir = URL(fileURLWithPath: "build/voice-panel", isDirectory: true)
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -69,6 +74,19 @@ import SwiftUI
 
         try expect(brief, "en")
         let shortSize = host.bounds.size
+        // Change the spoken language and engine in the same open popup, keeping its UI in English.
+        store.config.tinyASRModel = .vi
+        try expect(vietnamese, "tinyasr-vi")
+        store.config.appleSpeechLanguage = "en-US"
+        store.config.speechEngine = .apple
+        try expect(apple, "apple")
+        store.config.speechEngine = .tinyASR
+        try expect(vietnamese, "tinyasr-restored")
+        store.config.tinyASRModel = .es
+        try expect(nil, "no-transcript")
+        precondition(queue.selected == latest && store.config.language == .en)
+
+        store.config.tinyASRModel = .vi
         store.config.language = .vi
         queue.selected = older
         try expect(long, "vi")
@@ -80,6 +98,6 @@ import SwiftUI
         queue.selected = nil
         try expect(nil, "collapsed")
         precondition(host.bounds.height < shortSize.height)
-        print("Passed inline transcript selection, switching, scrolling, full-text copy and collapse.")
+        print("Passed live model and spoken-language changes, inline transcripts, full-text copy and collapse.")
     }
 }
