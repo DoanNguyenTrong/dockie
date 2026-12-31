@@ -1,6 +1,6 @@
 # Ghi chú phát triển
 
-Dành cho ai muốn sửa mã hoặc tự dựng app. Cần Xcode 26 trở lên.
+Dành cho ai muốn sửa mã hoặc tự dựng app. Cần Xcode hoặc Command Line Tools 26 trở lên, Git và Rust ổn định có Cargo (hỗ trợ Rust 2024).
 
 - `./build.sh` dựng app vào `~/Library/Caches/dockie-build`.
 - `./build.sh install` dựng rồi cài vào `/Applications/Dockie.app`.
@@ -10,6 +10,16 @@ Dành cho ai muốn sửa mã hoặc tự dựng app. Cần Xcode 26 trở lên.
 Biến môi trường khi thử: `BEN_HOME` (cấu hình riêng), `BEN_DOCK_DOMAIN` (Dock giả), `BEN_HOUR` (giờ giả), `BEN_OPEN` (mở bảng), `BEN_SELFTEST=1`, `BEN_T` (mốc thời gian của cảnh), `BEN_AWAKE=1` (không cho cảnh nghỉ).
 
 Dựng nhanh khi đang sửa: `FAST="-Onone -j8" ./build.sh`. Không cài và không đo tốc độ bằng bản này.
+
+## Kiểm tra Dockie
+
+`tools/tinyasr.sh` lấy mã nguồn và hai bộ mô hình từ một commit cố định của TinyASR. Bộ nhớ đệm nằm trong `build/tinyasr`. Gói ứng dụng chứa thư viện liên kết tĩnh, các mô hình và thông tin giấy phép trong `Contents/Resources/TinyASR`. Cần mạng ở lần dựng đầu. Khi chạy, chỉ nhánh Apple Speech có thao tác tải ngôn ngữ theo yêu cầu.
+
+`Sources/Language.swift` quản lý ngôn ngữ giao diện. Đặt chuỗi trong `tr("Tiếng Việt", "English")` ở lúc hiển thị để tránh giữ bản dịch cũ trong bộ nhớ đệm. macOS chọn ngôn ngữ hộp thoại cấp quyền theo hệ thống từ `Assets/*.lproj`.
+
+`Sources/QuickAccess.swift` chỉ bật khi người dùng chọn Truy cập nhanh. Dockie dò cửa sổ qua Trợ năng và dùng sự kiện bàn phím để nhận ⌥Tab. Tắt dock thì ngừng tạo bảng dock, trả Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh.
+
+Xem lệnh chạy kiểm tra trong [hướng dẫn](GETTING-STARTED.md#verification).
 
 ## Chụp, quay, ghi âm
 
@@ -82,8 +92,10 @@ Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên 
 ## Ghi âm, chụp, quay
 - `Sources/Audio.swift`: danh sách thiết bị, bộ ghi (micro qua AVCapture, tiếng máy qua ScreenCaptureKit, cả hai thì trộn), nối với app Ghi âm. "Đầu ra" ghi tiếng đang phát và đổi luôn loa của macOS.
 - Tiếng máy, chụp và quay cần quyền Ghi màn hình. Bật quyền xong app tự mở lại (`--can-capture` để hỏi, `--panel capture` để mở lại bảng, `--relaunch-test` để thử).
-- Chỉ ghi micro thì để Voice Memos tự ghi và tự lưu, qua phím tắt "Dockie Voice Memos" (`tools/shortcut.py`, ký lúc chạy): có đầu vào thì bắt đầu, không có thì dừng. Có tiếng máy thì Dockie tự ghi vào thư mục Nhạc. Lệnh nhập tệp `RCImportRecording` là lệnh nội bộ, Shortcuts không cho thêm. Gọi phím tắt bằng mã định danh vì tên bị lưu dạng dấu tách rời. `BEN_MEMOS=1` để thử khi có BEN_HOME. Không ghi thẳng vào thư mục dữ liệu của app đó.
+- Khi tắt tự chép lời và chỉ ghi micro, có thể để Voice Memos tự ghi và tự lưu, qua phím tắt "Dockie Voice Memos" (`tools/shortcut.py`, ký lúc chạy): có đầu vào thì bắt đầu, không có thì dừng. Có tiếng máy thì Dockie tự ghi vào thư mục Nhạc. Lệnh nhập tệp `RCImportRecording` là lệnh nội bộ, Shortcuts không cho thêm. Gọi phím tắt bằng mã định danh vì tên bị lưu dạng dấu tách rời. `BEN_MEMOS=1` để thử khi có BEN_HOME. Không ghi thẳng vào thư mục dữ liệu của app đó.
 - Thử: `BEN_SNDTEST=mic|may|mic+may|mic=<tên>`, `BEN_RECTEST=may+mic`, `BEN_SHOTRECT=x,y,w,h`, `BEN_NOACCESS=1` xem màn xin quyền. Chạy từ dòng lệnh sẽ mượn quyền của Terminal/Claude; muốn thử đúng quyền của app thì dùng `open -n --env`.
+
+- `Sources/Transcription.swift` xử lý lần lượt các bản ghi, cố định mô hình theo mỗi yêu cầu. `RecordingSettings.swift` hiển thị kết quả và quản lý tải ngôn ngữ Apple. `TinyASR.swift` và `AppleSpeech.swift` đọc từng phần của bản ghi qua AVFoundation.
 
 ## Nhảy khi có thông báo
 

@@ -1,6 +1,8 @@
 # Dockie
 
-Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện ích và cả thú nuôi. Hoàn toàn miễn phí.
+[English setup guide](docs/GETTING-STARTED.md) · [Kế hoạch triển khai](docs/PLAN.md)
+
+Dùng thanh dock có phong cảnh, tiện ích và thú nuôi, hoặc chuyển cửa sổ bằng ⌥Tab. Bạn có thể bật cả hai trong **Cài đặt → Giao diện**.
 
 **[Tự dựng Dockie](#tự-dựng)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
@@ -13,6 +15,13 @@ Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện �
 | ![Kéo thả](docs/06-keo-tha.png) | ![Thành phố](docs/02-thanh-pho.png) | ![Nhập vai](docs/03-nhap-vai.png) |
 | ![Các bộ khác](docs/04-chat-viet.png) | ![Tiện ích](docs/05-tien-ich.png) | ![Thú nuôi](docs/07-thu-nuoi.png) |
 
+## Bắt đầu
+
+- **Ngôn ngữ** — Chọn Tiếng Việt hoặc English ở màn hình chào hoặc **Cài đặt → Chung**.
+- **Truy cập nhanh** — Bật trong **Cài đặt → Giao diện** và cấp quyền Trợ năng cho Dockie. Giữ ⌥ (Alt) và bấm Tab để chuyển giữa các cửa sổ, kể cả cửa sổ cùng ứng dụng. Giữ thêm ⇧ để lùi. Thả ⌥ để chọn, bấm Esc để huỷ. Khi tắt dock, bạn vẫn mở được Cài đặt từ thanh menu.
+- **Ghi âm** — Trong **Cài đặt → Ghi âm**, chọn mô hình và ngôn ngữ nói. Telegram TinyASR có sẵn tiếng Việt, Anh, Tây Ban Nha, Ý và Bồ Đào Nha. Apple Speech dùng các ngôn ngữ macOS hỗ trợ. Chọn **Tải về** nếu máy chưa có ngôn ngữ đó.
+- **Chép lời** — Bấm biểu tượng văn bản cạnh bản ghi hoặc bật tự động chép lời. Dockie sẽ tự ghi khi bật tuỳ chọn này vì không đọc được bản ghi do Voice Memos lưu. Tệp âm thanh và văn bản theo từng mô hình nằm ở `~/Music/Dockie`. Có thể đổi mô hình rồi chép lại cùng một bản ghi.
+
 ## Có gì trong app
 
 - **44 giao diện.** Mười trang sử Việt từ Lạc Long Quân, trống đồng, Âu Lạc, Bạch Đằng tới Chăm Pa và triều Nguyễn. Rồi Hà Nội, Sài Gòn, Điện Biên Phủ, Huế, Đà Lạt, Cầu Rồng, Tết, sơn mài, gạch bông, Cyberpunk, Đế chế, khủng long, không gian, và các bản kính tối giản.
@@ -23,7 +32,7 @@ Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện �
 
 ## Cài đặt
 
-Chạy `./build.sh install` để dựng và cài Dockie vào thư mục Applications.
+Xem [cách dựng](#tự-dựng). Nếu đã dùng Dock Studio, hãy thoát bản cũ trước khi mở Dockie. Lần chạy đầu, Dockie sao chép cấu hình cũ nếu có. Các bản ghi và ảnh cũ vẫn nằm ở thư mục ban đầu.
 
 ## Quyền app xin
 
@@ -31,7 +40,7 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy.
 
 | Quyền | Dùng để |
 |---|---|
-| Accessibility | Hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
+| Accessibility | Chuyển cửa sổ bằng ⌥Tab, hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
 | Screen Recording | Chụp, quay màn hình, ghi tiếng của máy |
 | Microphone | Ghi âm, quay video kèm tiếng |
 | Calendar | Hiện sự kiện kế tiếp |
@@ -39,7 +48,7 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy.
 
 ## Dữ liệu của bạn
 
-App không có tài khoản, không quảng cáo, không thu thập dữ liệu sử dụng. Bảng nhớ tạm chỉ nằm trong bộ nhớ và mất khi tắt app. App gọi mạng cho ba việc:
+App không có tài khoản, không quảng cáo, không thu thập dữ liệu sử dụng. Bảng nhớ tạm chỉ nằm trong bộ nhớ và mất khi tắt app. Dockie xử lý lời nói trên máy. Khi bạn yêu cầu tải mô hình Apple Speech, macOS kết nối tới Apple. Các tính năng khác dùng mạng gồm
 
 - Thời tiết: gửi toạ độ thành phố bạn chọn, hoặc tên thành phố bạn tìm, tới [Open-Meteo](https://open-meteo.com).
 - Nhạc: tải ảnh bìa. Bài phát trên YouTube, SoundCloud thì hỏi đúng trang đó tên kênh và ảnh bìa. Khi tìm lời thì gửi tên bài, ca sĩ, album tới [LRCLIB](https://lrclib.net). Địa chỉ các tab khác không được lưu hay gửi đi đâu.
@@ -69,7 +78,7 @@ killall Dock
 
 ## Tự dựng
 
-Cần Xcode. Chạy `./build.sh`, hoặc `./build.sh install` để dựng rồi cài. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
+Cần Xcode 26 hoặc Command Line Tools 26 trở lên, Git và [Rust ổn định](https://rustup.rs/) có Cargo. Lần đầu cần mạng để tải mã nguồn và hai mô hình [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). Chạy `./build.sh`, hoặc `./build.sh install` để dựng rồi cài. Chi tiết ở [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).
 
 ## Nguồn hình
 
