@@ -268,7 +268,7 @@ final class QuickAccess {
         p.backgroundColor = .clear
         p.animationBehavior = .none
         p.hidesOnDeactivate = false
-        let hosting = NSHostingView(rootView: view)
+        let hosting = FirstClickView(rootView: view)
         p.contentView = hosting
         let size = hosting.fittingSize
         p.setFrame(CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height), display: true)
@@ -284,6 +284,26 @@ final class QuickAccess {
     }
 }
 
+/// Shrink the spacing available to each icon before sliding the row on smaller displays.
+struct QuickAccessLayout {
+    let visible: Range<Int>
+    let width: CGFloat
+    let itemWidth: CGFloat
+    let spacing: CGFloat = 6
+
+    init(count: Int, selected: Int, screenWidth: CGFloat) {
+        let available = max(1, screenWidth - 56)
+        let margins: CGFloat = 24
+        let capacity = max(1, Int((available - margins + spacing) / 94))
+        let shown = min(count, capacity)
+        let start = min(max(0, selected - shown / 2), count - shown)
+        visible = start..<(start + shown)
+        let gaps = CGFloat(max(0, shown - 1)) * spacing
+        itemWidth = min(116, max(1, floor((available - margins - gaps) / CGFloat(max(1, shown)))))
+        width = min(available, max(332, margins + CGFloat(shown) * itemWidth + gaps))
+    }
+}
+
 struct QuickAccessView: View {
     let windows: [QuickWindow]
     let selected: Int
@@ -296,39 +316,39 @@ struct QuickAccessView: View {
     private let sceneScale = 0.86
     private var topMargin: Double { Room.gap(.full, theme, sceneScale, pets: 0) }
 
-    private var visible: Range<Int> {
-        let count = min(7, windows.count, max(1, Int((Double(frame.height) - 112 - topMargin) / 56)))
-        let start = min(max(0, selected - count / 2), windows.count - count)
-        return start..<(start + count)
-    }
-
     var body: some View {
-        let width = min(470, frame.width - 40)
+        let layout = QuickAccessLayout(count: windows.count, selected: selected, screenWidth: frame.width)
         let shape = DockShape(radius: theme.radius, pixel: theme.pixel)
-        VStack(spacing: 4) {
-            HStack {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
                 Image(systemName: "macwindow.on.rectangle").foregroundStyle(accent)
-                Text(tr("Truy cập nhanh", "Quick Access"))
-                Spacer()
-                Text("\(selected + 1) / \(windows.count)").monospacedDigit().foregroundStyle(accent)
-            }.font(.headline).padding(.horizontal, 12).padding(.vertical, 7)
-            ForEach(visible, id: \.self) { i in
-                Button { choose(i) } label: { row(windows[i], i == selected) }
-                    .buttonStyle(.plain).accessibilityAddTraits(i == selected ? .isSelected : [])
+                Text(title(windows[selected])).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 6)
+                Text("\(selected + 1) / \(windows.count)").monospacedDigit().fixedSize().foregroundStyle(accent)
+            }.font(.headline).padding(.horizontal, 10).padding(.vertical, 6)
+            HStack(spacing: layout.spacing) {
+                ForEach(layout.visible, id: \.self) { i in
+                    let window = windows[i]
+                    Button { choose(i) } label: {
+                        tile(window, active: i == selected, width: layout.itemWidth)
+                    }
+                    .buttonStyle(.plain)
+                    .help(title(window))
+                    .accessibilityValue(title(window))
+                    .accessibilityAddTraits(i == selected ? .isSelected : [])
+                }
             }
-            HStack {
-                Text(tr("Thả ⌥ để chuyển cửa sổ", "Release ⌥ to switch"))
-                Spacer()
-                Text(tr("Esc để huỷ", "Esc to cancel"))
-            }.font(.callout).foregroundStyle(Theme.dim).padding(.horizontal, 12).padding(.vertical, 6)
         }
-        .padding(10)
-        .frame(width: width)
+        .padding(12)
+        .frame(width: layout.width)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(tr("Truy cập nhanh", "Quick Access"))
+        .accessibilityHint(tr("Thả ⌥ để chuyển cửa sổ, Esc để huỷ", "Release ⌥ to switch, Esc to cancel"))
         .background(alignment: .top) {
-            // Reuse the theme preview as a still. Fade its texture before the window list.
+            // Reuse the theme preview as a still. Fade its texture before the icons.
             if Scene.moves(theme.id) {
                 let head = Scene.head * sceneScale
-                DockStrip(id: theme.id, W: width, H: 56, k: sceneScale)
+                DockStrip(id: theme.id, W: layout.width, H: 56, k: sceneScale)
                     .frame(height: head + 56, alignment: .bottom)
                     .mask(LinearGradient(stops: [
                         .init(color: .black, location: 0.49),
@@ -357,26 +377,38 @@ struct QuickAccessView: View {
         .environment(\.locale, AppLanguage.current.locale)
     }
 
-    private func row(_ window: QuickWindow, _ active: Bool) -> some View {
+    private func title(_ window: QuickWindow) -> String {
+        window.title.isEmpty ? tr("Cửa sổ không tên", "Untitled Window") : window.title
+    }
+
+    private func tile(_ window: QuickWindow, active: Bool, width: CGFloat) -> some View {
         let shape = DockShape(radius: theme.tileRadius, pixel: theme.pixel)
-        return HStack(spacing: 12) {
-            if let icon = window.app.bundleURL.map({ Apps.shared.icon($0.path) }) ?? window.app.icon {
-                Image(nsImage: theme.pixel ? Apps.shared.pixelated(icon) : icon)
-                    .resizable().interpolation(theme.pixel ? .none : .high)
-                    .saturation(theme.icon == .mono && !active ? 0 : 1)
-                    .frame(width: 36, height: 36)
+        let size = min(76, width - 12)
+        return VStack(spacing: 4) {
+            Group {
+                if let icon = window.app.bundleURL.map({ Apps.shared.icon($0.path) }) ?? window.app.icon {
+                    Image(nsImage: theme.pixel ? Apps.shared.pixelated(icon) : icon)
+                        .resizable().interpolation(theme.pixel ? .none : .high)
+                        .saturation(theme.icon == .mono && !active ? 0 : 1)
+                } else {
+                    Image(systemName: "macwindow").resizable().scaledToFit().padding(12)
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(window.title.isEmpty ? tr("Cửa sổ không tên", "Untitled Window") : window.title)
-                    .font(.system(size: 14, weight: .semibold)).truncationMode(.middle)
-                Text(window.app.localizedName ?? "").font(.callout).foregroundStyle(Theme.dim)
-            }.lineLimit(1)
-            Spacer()
-            if window.minimized { Image(systemName: "minus.circle").accessibilityLabel(tr("Đã thu nhỏ", "Minimized")) }
-            else if window.app.isHidden { Image(systemName: "eye.slash").accessibilityLabel(tr("Đã ẩn", "Hidden")) }
-            if active { Image(systemName: "return").foregroundStyle(accent) }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+            .overlay(alignment: .bottomTrailing) {
+                if window.minimized || window.app.isHidden {
+                    Image(systemName: window.minimized ? "minus.circle.fill" : "eye.slash.circle.fill")
+                        .font(.system(size: 19)).symbolRenderingMode(.palette)
+                        .foregroundStyle(theme.onAccent, accent)
+                        .accessibilityLabel(window.minimized ? tr("Đã thu nhỏ", "Minimized") : tr("Đã ẩn", "Hidden"))
+                }
+            }
+            Text(window.app.localizedName ?? title(window))
+                .font(.system(size: 13, weight: active ? .semibold : .medium))
+                .lineLimit(1).truncationMode(.tail).padding(.horizontal, 5)
         }
-        .padding(.horizontal, 12).frame(height: 52)
+        .frame(width: width).padding(.top, 7).padding(.bottom, 11)
         .background(accent.opacity(active ? 0.18 : 0), in: shape)
         .overlay(shape.strokeBorder(accent.opacity(active ? 0.85 : 0), lineWidth: 1.5))
         .contentShape(Rectangle())
