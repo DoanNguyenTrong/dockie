@@ -132,6 +132,10 @@ private struct SwitcherToggle: View {
                     } else if !QuickAccess.shared.isRunning {
                         Label(tr("Đang kết nối lại với Dock của macOS…", "Reconnecting to the macOS Dock…"), systemImage: "clock")
                             .foregroundStyle(.secondary)
+                    } else {
+                        Label(tr("Đã kết nối với trình chuyển ứng dụng của macOS", "Connected to the macOS app switcher"),
+                              systemImage: "checkmark.circle")
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
