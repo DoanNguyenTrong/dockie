@@ -14,16 +14,7 @@ struct RecordingsTab: View {
     var body: some View {
         Form {
             Section {
-                Picker(tr("Mô hình", "Model"), selection: $store.config.speechEngine) {
-                    ForEach(SpeechEngine.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                if store.config.speechEngine == .tinyASR {
-                    Picker(tr("Ngôn ngữ nói", "Spoken language"), selection: $store.config.tinyASRModel) {
-                        ForEach(TinyASRModel.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                } else {
-                    AppleLanguagePicker()
-                }
+                SpeechPickers()
                 Toggle(tr("Tự động chuyển thành văn bản sau khi ghi", "Transcribe automatically after recording"),
                        isOn: $store.config.autoTranscribe)
                     .disabled(voice.on || voice.starting)
@@ -84,7 +75,9 @@ struct RecordingsTab: View {
     }
 }
 
-private struct AppleLanguagePicker: View {
+/// Settings and the recording popup edit the same preferences. Keep each engine's language.
+struct SpeechPickers: View {
+    var compact = false
     @Bindable private var store = Store.shared
     @State private var languages: [AppleSpeech.Language]?
     @State private var download: Task<Void, Never>?
@@ -94,11 +87,44 @@ private struct AppleLanguagePicker: View {
         AppLanguage.current.locale.localizedString(forIdentifier: id) ?? id
     }
 
+    private var languageLabel: String {
+        compact ? tr("Ngôn ngữ", "Language") : tr("Ngôn ngữ nói", "Spoken language")
+    }
+
+    @ViewBuilder private func row<Value: Hashable, Choices: View>(
+        _ title: String, _ symbol: String, _ selection: Binding<Value>, @ViewBuilder choices: () -> Choices
+    ) -> some View {
+        let picker = Picker(title, selection: selection, content: choices)
+        if compact {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).frame(width: 18)
+                Text(title).fixedSize()
+                Spacer(minLength: 8)
+                picker.labelsHidden().frame(width: 210, alignment: .trailing).accessibilityLabel(title)
+            }
+        } else {
+            picker
+        }
+    }
+
     var body: some View {
+        row(tr("Mô hình", "Model"), "waveform", $store.config.speechEngine) {
+            ForEach(SpeechEngine.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        if store.config.speechEngine == .tinyASR {
+            row(languageLabel, "globe", $store.config.tinyASRModel) {
+                ForEach(TinyASRModel.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+        } else {
+            appleLanguages
+        }
+    }
+
+    private var appleLanguages: some View {
         Group {
             if let languages, !languages.isEmpty {
                 let chosen = store.config.appleSpeechLanguage
-                Picker(tr("Ngôn ngữ nói", "Spoken language"), selection: $store.config.appleSpeechLanguage) {
+                row(languageLabel, "globe", $store.config.appleSpeechLanguage) {
                     ForEach(languages) { language in
                         Text(name(language.id) + (language.installed ? "" : " ↓")).tag(language.id)
                     }
@@ -108,7 +134,8 @@ private struct AppleLanguagePicker: View {
                 if languages.first(where: { $0.id == chosen })?.installed != true {
                     HStack {
                         Text(failed ? TranscriptionFailure.download.message : tr("Cần tải mô hình từ Apple một lần.", "Download this model once from Apple."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(compact ? Theme.dim : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if let download {
                             ProgressView().controlSize(.small)

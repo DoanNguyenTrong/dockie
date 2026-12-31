@@ -402,18 +402,16 @@ struct VoicePanel: View {
                 Bars(levels: v.levels, color: Theme.rec).frame(height: 44)
                 if v.quiet { Text(tr("Chưa nghe thấy tiếng nào. Kiểm tra lại thiết bị đã chọn.", "No audio detected. Check the selected device.")).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
             } else {
-                SourcePickers(mic: $st.config.voiceMic, system: $st.config.voiceSystem).disabled(v.starting)
+                VStack(alignment: .leading, spacing: 9) {
+                    SourcePickers(mic: $st.config.voiceMic, system: $st.config.voiceSystem)
+                    SpeechPickers(compact: true)
+                }.font(.system(size: 13)).disabled(v.starting)
                 HStack {
-                    Toggle(tr("Tự chép lời", "Auto-transcribe"), isOn: $st.config.autoTranscribe)
-                        .toggleStyle(.switch).controlSize(.small).disabled(v.starting)
+                    Text(tr("Tự chép lời", "Auto-transcribe"))
                     Spacer()
-                    Button { AppDelegate.shared.openSettings(.recordings) } label: {
-                        HStack(spacing: 4) {
-                            Text(st.config.speechModel.title).lineLimit(1)
-                            Image(systemName: "chevron.right")
-                        }
-                    }.buttonStyle(Ghost(pad: 4)).help(tr("Cài đặt ghi âm", "Recording settings"))
-                }.font(.system(size: 12))
+                    Toggle(tr("Tự chép lời", "Auto-transcribe"), isOn: $st.config.autoTranscribe)
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(v.starting)
+                }.font(.system(size: 13))
                 if !st.config.autoTranscribe { MemosRow() }
             }
             if ScreenAccess.shared.missing && st.config.voiceSystem { AccessNote() }
