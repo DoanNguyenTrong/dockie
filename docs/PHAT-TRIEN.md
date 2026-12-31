@@ -17,9 +17,11 @@ Khi đang sửa, dùng `FAST="-Onone -j8" ./build.sh` để dựng nhanh vào c�
 
 `Sources/Language.swift` quản lý ngôn ngữ giao diện. Đặt chuỗi trong `tr("Tiếng Việt", "English")` ở lúc hiển thị để tránh giữ bản dịch cũ trong bộ nhớ đệm. macOS chọn ngôn ngữ hộp thoại cấp quyền theo hệ thống từ `Assets/*.lproj`.
 
-Trong **Cài đặt → Giao diện**, hai tuỳ chọn **Dock** và **Trình chuyển ứng dụng** hoạt động độc lập. Khi bật **Trình chuyển ứng dụng**, Dockie trang trí viền bảng ⌘Tab theo giao diện đã chọn. macOS vẫn xử lý phím tắt, sắp xếp biểu tượng và chuyển ứng dụng. Dockie cần quyền Trợ năng để đặt viền đúng vị trí, không cần quyền Ghi màn hình. Nếu chưa có quyền Trợ năng, ⌘Tab vẫn hoạt động như thường lệ. Chạy `Tests/QuickAccess.sh` để kiểm tra.
+Trong **Cài đặt → Giao diện**, hai tuỳ chọn **Dock** và **Trình chuyển ứng dụng** hoạt động độc lập. Khi bật **Trình chuyển ứng dụng**, Dockie vẽ toàn bộ bảng ⌘Tab theo giao diện của dock. Biểu tượng ứng dụng và số thông báo nằm trên một hàng. Chỉ ứng dụng đang chọn hiện tên bên dưới. Biểu tượng này phóng to theo tuỳ chọn của dock. Cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
 
-Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào còn mở, kể cả khi tắt trang trí. Khi tắt dock, Dockie trả lại Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh.
+Dockie dùng quyền Trợ năng để đọc tên ứng dụng, vị trí các nút và lựa chọn hiện tại, không cần quyền Ghi màn hình. Nếu thiếu quyền hoặc không khớp được đầy đủ các ứng dụng, Dockie giữ nguyên bảng mặc định. macOS vẫn sắp xếp ứng dụng, xử lý phím tắt và nhận các cú bấm chuột.
+
+Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào còn mở, kể cả khi tắt **Trình chuyển ứng dụng**. Khi tắt dock, Dockie trả lại Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh. Chạy `Tests/QuickAccess.sh` để kiểm tra hoặc `Tests/QuickAccess.sh --render` để lưu ảnh toàn bộ bảng ⌘Tab của từng giao diện vào `build/app-switcher/`.
 
 Chọn **Mô hình** và **Ngôn ngữ** ngay trong bảng ghi âm. Bảng này và Cài đặt dùng chung `SpeechPickers`. Bấm biểu tượng bong bóng thoại cạnh bản ghi để xem hoặc ẩn bản chép lời. Nút **Sao chép** lấy toàn bộ văn bản. Chạy `Tests/run.sh Tests/VoicePanelTests.swift --render` để xem bản tiếng Việt và tiếng Anh trong `build/voice-panel/`.
 

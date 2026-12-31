@@ -1,6 +1,6 @@
 # Dockie for macOS
 
-Dockie adds a customizable dock and optional themed edges to the macOS app switcher. You can always open **Settings** from the Dockie menu bar icon, even when both features are off.
+Dockie lets you use the same live theme for the dock and the macOS app switcher. You can always open **Settings** from the Dockie menu bar icon, even when both features are off.
 
 ## Build and launch
 
@@ -26,11 +26,13 @@ Choose **English** in the welcome window or in **Cài đặt → Chung → Ngôn
 In **Settings → Appearance**, choose a theme and turn either feature on or off independently.
 
 - **Dock** starts on. If Dockie was replacing the macOS Dock, turning this off restores it. Turning it back on reapplies your replacement preference.
-- **App Switcher** starts off. Turn it on to decorate the edges of the macOS app switcher with your theme, even when the dock is off.
+- **App Switcher** starts off. Turn it on to apply your theme to the full Command+Tab panel, even when the dock is off.
 
-To position the decoration, Dockie needs **Accessibility** access. Enable Dockie in **System Settings → Privacy & Security → Accessibility**. The decoration requires no Screen Recording access. Command+Tab works normally even if you leave Accessibility off.
+Enable Dockie in **System Settings → Privacy & Security → Accessibility** so it can read the app names, button positions and current selection. The switcher needs no Screen Recording access. If you leave Accessibility off or Dockie can’t match the apps in the switcher, the standard macOS panel stays visible.
 
-Hold Command and press Tab to switch apps as usual. macOS controls the icons, app order and selection. Dockie appears in the switcher while its Settings or Welcome window is open, even if the decoration is off. When both windows are closed, Dockie leaves the switcher and stays available in the menu bar.
+Hold Command and press Tab to switch apps as usual. macOS keeps control of app order, keyboard shortcuts and clicks. Dockie shows a single row of app icons with notification badges. Only the selected app’s name appears below the row. The selected icon grows if **Magnify on hover** is on. Animated themes follow the macOS **Reduce Motion** setting.
+
+Dockie appears in Command+Tab while its Settings or Welcome window is open, even if **App Switcher** is off. When both windows are closed, Dockie leaves the switcher and stays available in the menu bar.
 
 ## Transcribe audio
 
@@ -55,6 +57,6 @@ Tests/QuickAccess.sh
 Tests/run.sh Tests/VoicePanelTests.swift
 ```
 
-Run the UI checks in a logged-in graphical session. Use `Tests/run.sh Tests/IntegrationTests.swift --windows` to check that opening and closing Dockie windows updates the app’s visibility in Command+Tab. Use `Tests/QuickAccess.sh --render` for transparent decorations in `build/app-switcher/` and `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
+Run the UI checks in a logged-in graphical session. Use `Tests/run.sh Tests/IntegrationTests.swift --windows` to check that opening and closing Dockie windows updates the app’s visibility in Command+Tab. Use `Tests/QuickAccess.sh --render` to save a screenshot of the full switcher for each theme in `build/app-switcher/`. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
 
 Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.

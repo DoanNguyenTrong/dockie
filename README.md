@@ -2,7 +2,7 @@
 
 [English setup guide](docs/GETTING-STARTED.md) · [Kế hoạch triển khai](docs/PLAN.md)
 
-Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn cũng có thể dùng cùng giao diện để trang trí viền trình chuyển ứng dụng ⌘Tab của macOS.
+Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có thể dùng chung giao diện động cho thanh dock và trình chuyển ứng dụng ⌘Tab của macOS.
 
 **[Tự dựng Dockie](#tự-dựng)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
@@ -18,7 +18,10 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn cũn
 ## Bắt đầu
 
 - **Ngôn ngữ** — Chọn Tiếng Việt hoặc English ở màn hình chào hoặc **Cài đặt → Chung**.
-- **Trình chuyển ứng dụng** — Bật trong **Cài đặt → Giao diện** rồi cấp quyền **Trợ năng** cho Dockie để đặt viền trang trí đúng vị trí quanh bảng ⌘Tab. Viền vẫn hiện khi tắt dock và không cần quyền Ghi màn hình. Nếu chưa cấp quyền Trợ năng, bạn vẫn dùng ⌘Tab như thường lệ. Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
+- **Trình chuyển ứng dụng** — Bật trong **Cài đặt → Giao diện** rồi cấp quyền **Trợ năng** cho Dockie. Bảng ⌘Tab dùng giao diện đã chọn, kể cả khi tắt dock. Các biểu tượng và số thông báo nằm trên một hàng. Chỉ ứng dụng đang chọn hiện tên bên dưới. Bật **Phóng to khi rê chuột** để phóng to biểu tượng đang chọn. Các cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
+
+  macOS vẫn sắp xếp ứng dụng, xử lý phím tắt và nhận các cú bấm chuột. Nếu chưa có quyền Trợ năng hoặc Dockie không nhận diện được đầy đủ các ứng dụng, bảng ⌘Tab mặc định vẫn hiện. Dockie có mặt trong bảng này khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
+
 - **Ghi âm** — Trong **Cài đặt → Ghi âm**, chọn mô hình và ngôn ngữ nói. Telegram TinyASR có sẵn tiếng Việt, Anh, Tây Ban Nha, Ý và Bồ Đào Nha. Apple Speech dùng các ngôn ngữ macOS hỗ trợ. Chọn **Tải về** nếu máy chưa có ngôn ngữ đó.
 - **Chép lời** — Bấm biểu tượng văn bản cạnh bản ghi hoặc bật tự động chép lời. Dockie sẽ tự ghi khi bật tuỳ chọn này vì không đọc được bản ghi do Voice Memos lưu. Tệp âm thanh và văn bản theo từng mô hình nằm ở `~/Music/Dockie`. Có thể đổi mô hình rồi chép lại cùng một bản ghi.
 
@@ -36,11 +39,11 @@ Xem [cách dựng](#tự-dựng). Nếu đã dùng Dock Studio, hãy thoát bả
 
 ## Quyền app xin
 
-Quyền nào không cấp thì chỉ tính năng đó không chạy.
+Quyền nào không cấp thì chỉ tính năng đó không chạy. Giao diện ⌘Tab không cần quyền Ghi màn hình.
 
 | Quyền | Dùng để |
 |---|---|
-| Accessibility | Đặt viền trang trí quanh bảng ⌘Tab, hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
+| Accessibility | Đọc tên ứng dụng, vị trí các nút và lựa chọn hiện tại trong bảng ⌘Tab, hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
 | Screen Recording | Chụp, quay màn hình, ghi tiếng của máy |
 | Microphone | Ghi âm, quay video kèm tiếng |
 | Calendar | Hiện sự kiện kế tiếp |
