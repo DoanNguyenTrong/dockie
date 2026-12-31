@@ -5,11 +5,21 @@ import Foundation
 struct LanguageDetection {
     private static let second = 16_000
     private let detector: SpokenLanguageDetector
+    private let availableCodes: Set<String>
     private var samples: [Float] = []
     private var untilCheck = 2 * second
+    private var unconfirmed: String?
 
-    private init() throws {
+    private init(engine: SpeechEngine) async throws {
         detector = try SpokenLanguageDetector()
+        switch engine {
+        case .tinyASR:
+            availableCodes = Set(TinyASRModel.allCases.map(\.rawValue))
+        case .apple:
+            availableCodes = Set(await AppleSpeech.languages().filter(\.installed).compactMap {
+                Locale(identifier: $0.id).language.languageCode?.identifier
+            })
+        }
     }
 
     private mutating func append(_ chunk: UnsafeBufferPointer<Float>) throws -> String? {
@@ -20,7 +30,14 @@ struct LanguageDetection {
         untilCheck = Self.second
         let limit = 12 * Self.second
         if samples.count > limit { samples.removeFirst(samples.count - limit) }
-        return try detector.detect(samples, final: false)
+        guard let code = try detector.detect(samples, final: false) else { return nil }
+        // A single short syllable can resemble an unsupported language. Give it
+        // another second before ending live recognition with an error.
+        if !availableCodes.contains(code), code != unconfirmed {
+            unconfirmed = code
+            return nil
+        }
+        return code
     }
 
     private func finish() throws -> String {
@@ -32,7 +49,7 @@ struct LanguageDetection {
     }
 
     @concurrent static func live(_ input: AsyncStream<[Float]>, engine: SpeechEngine) async throws -> (SpeechModel, [Float]) {
-        var probe = try LanguageDetection()
+        var probe = try await LanguageDetection(engine: engine)
         for await chunk in input {
             if let code = try chunk.withUnsafeBufferPointer({ try probe.append($0) }) {
                 return (try await resolve(code, engine: engine), probe.samples)
@@ -43,7 +60,7 @@ struct LanguageDetection {
     }
 
     @concurrent static func file(_ url: URL, engine: SpeechEngine) async throws -> SpeechModel {
-        var probe = try LanguageDetection()
+        var probe = try await LanguageDetection(engine: engine)
         var code: String?
         do {
             try await TinyASR.readAudio(url) { data, count in

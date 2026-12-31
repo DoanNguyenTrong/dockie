@@ -18,7 +18,7 @@ sample() {
 }
 sample en Samantha 2 "Hello, this is a test of speech recognition. The weather is beautiful today and I am going to the park."
 sample vi Linh 1 "Xin chào các bạn. Hôm nay là một ngày đẹp trời. Chúng ta cùng đi dạo trong công viên."
-sample es Mónica 1 "Buenos días a todos. Esta tarde voy a visitar a mis amigos en el parque."
+sample es Paulina 1 "Buenos días a todos. Esta tarde voy a visitar a mis amigos en el parque."
 sample it Alice 1 "Buongiorno a tutti. Oggi è una bella giornata. Andiamo al parco con gli amici."
 sample pt Luciana 1 "Bom dia a todos. Hoje é um lindo dia para passear no parque com os amigos."
 sample silence Samantha 1 "[[slnc 3000]]"
