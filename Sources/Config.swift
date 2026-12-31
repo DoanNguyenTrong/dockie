@@ -62,7 +62,7 @@ struct Workspace: Codable, Identifiable, Equatable {
     var spans: [String: Int]? = nil      // cỡ thẻ theo ô; để trống thì dùng cỡ mặc định
 }
 
-/// Command+Tab uses the system's icon targets, which are larger than dock icons.
+/// At full size Command-Tab follows the system row. Smaller sizes use Dockie’s own layout.
 struct SwitcherAppearance: Codable, Equatable {
     var theme = ThemeID.ben
     var iconSize = 128.0

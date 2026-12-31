@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import SwiftUI
 
-/// Observe the Dock's own application switcher. macOS handles all keyboard and mouse input.
+/// Follow the macOS switcher at full size and whenever compact switching is unavailable.
 @MainActor final class QuickAccess {
     static let shared = QuickAccess()
 
@@ -15,11 +15,17 @@ import SwiftUI
     private var requestedFrame: CGRect?
     private var buttons: [AXUIElement] = []
     private var refreshPending = false
-    var isRunning: Bool { observer != nil }
+    private let compact = CompactSwitcher()
+    var isCompact: Bool { compact.isEnabled }
+    var isRunning: Bool { observer != nil || isCompact }
 
     func setEnabled(_ enabled: Bool) {
-        guard enabled != (check != nil) else { return }
+        guard enabled != (check != nil) else {
+            if enabled { compact.configure(enabled: true) }
+            return
+        }
         guard enabled else {
+            compact.configure(enabled: false)
             check?.invalidate()
             check = nil
             disconnect()
@@ -36,6 +42,7 @@ import SwiftUI
     }
 
     private func connect() {
+        compact.configure(enabled: true)
         guard AXIsProcessTrusted(),
               let process = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
         else { disconnect(); return }
@@ -166,6 +173,7 @@ import SwiftUI
             }
             entries.append(SwitcherEntry(name: item.name, icon: icon, badge: item.badge, frame: item.frame))
         }
+        compact.order.seed(items.indices.compactMap { matched[$0]?.processIdentifier })
         return entries
     }
 
@@ -177,7 +185,9 @@ import SwiftUI
     private func refresh() {
         guard let strip = switcher(), let primary = NSScreen.screens.first else { dismiss(); return }
         let frame = Self.panelFrame(for: strip.bounds, primaryTop: primary.frame.maxY)
-        let appearance = Store.shared.config.switcher
+        var appearance = Store.shared.config.switcher
+        // The native row is also our fallback if macOS declines the compact shortcut.
+        appearance.iconSize = 128
         let host = panel?.contentView as? NSHostingView<AppSwitcherView>
         let items: [SwitcherEntry]
         // NSPanel can round the requested frame to display pixels. Keep the animation
@@ -201,35 +211,37 @@ import SwiftUI
             return
         }
 
-        let p = panel ?? NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        if panel == nil {
-            p.isOpaque = false
-            p.backgroundColor = .clear
-            p.hasShadow = false
-            p.ignoresMouseEvents = true
-            p.isReleasedWhenClosed = false
-            p.hidesOnDeactivate = false
-            p.canHide = false
-            p.animationBehavior = .none
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-            // The Dock's full-screen switcher composites above ordinary overlay and
-            // menu panels, even when its reported CG window level is lower.
-            p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)))
-            panel = p
-            // Avoid waiting for a delayed or coalesced AX notification during key repeat.
-            // Track the native selection at 30 Hz only while the switcher is open.
-            let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            visibleCheck = timer
+        let p = Self.makePanel(frame)
+        panel = p
+        // Track native selection while open, including during key repeat.
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        visibleCheck = timer
         let hosting = NSHostingView(rootView: view)
         hosting.sizingOptions = []
         p.contentView = hosting
         p.setFrame(frame, display: true)
         requestedFrame = frame
         p.orderFrontRegardless()
+    }
+
+    static func makePanel(_ frame: CGRect) -> NSPanel {
+        let p = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = false
+        p.ignoresMouseEvents = true
+        p.isReleasedWhenClosed = false
+        p.hidesOnDeactivate = false
+        p.canHide = false
+        p.animationBehavior = .none
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        // The Dock's full-screen switcher composites above ordinary overlay and
+        // menu panels, even when its reported CG window level is lower.
+        p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)))
+        return p
     }
 
     private func dismiss() {
@@ -250,8 +262,7 @@ struct SwitcherEntry {
     let frame: CGRect
 }
 
-/// A single row over the live dock scene. The panel ignores clicks, so the centers
-/// of our icons must stay on the corresponding native buttons as they magnify.
+/// Both modes draw the same row. Each icon stays centered on its hit target.
 struct AppSwitcherView: View {
     let size: CGSize
     let theme: Theme
@@ -303,7 +314,7 @@ struct AppSwitcherView: View {
         .onAppear { withAnimation(motion) { presented = true } }
     }
 
-    /// Fit the focused tile into the native button. Shrink inactive tiles instead
+    /// Fit the focused tile into its button. Shrink inactive tiles instead
     /// of magnifying across a neighbor's click target, even at 2× magnification.
     private func tile(_ frame: CGRect, active: Bool) -> CGRect {
         let limit = min(frame.width, frame.height, max(1, size.height - (appearance.showLabels ? 42 : 16)))

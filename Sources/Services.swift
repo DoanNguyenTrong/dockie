@@ -126,7 +126,7 @@ import Observation
         known = now
         if Store.shared.config.ring { new.forEach { onRing?($0) } }
     }
-    private static func fetchBadges() -> ([String: String], pid_t)? {
+    static func fetchBadges() -> ([String: String], pid_t)? {
         guard AXIsProcessTrusted(), let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
         let el = AXUIElementCreateApplication(dock.processIdentifier); AXUIElementSetMessagingTimeout(el, 0.3)
         var out: [String: String] = [:], seen = 0

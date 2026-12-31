@@ -120,15 +120,15 @@ private struct SwitcherToggle: View {
         Section {
             Toggle(isOn: $store.config.quickAccessEnabled) {
                 Text(tr("Bật trình chuyển ứng dụng", "Enable App Switcher"))
-                Text(tr("Dùng giao diện này khi nhấn ⌘Tab. macOS vẫn điều khiển việc chuyển ứng dụng.",
-                        "Use this appearance for ⌘Tab. macOS handles app switching."))
+                Text(tr("Dùng giao diện này khi nhấn ⌘Tab.",
+                        "Use this appearance for ⌘Tab."))
             }
             if store.config.quickAccessEnabled {
                 TimelineView(.periodic(from: .now, by: 2)) { _ in
                     if !AXIsProcessTrusted() {
                         HStack {
-                            Text(tr("Cho phép Dockie trong Trợ năng để nhận biết thứ tự ứng dụng và ứng dụng đang chọn.",
-                                    "Allow Dockie in Accessibility to follow the app order and selection."))
+                            Text(tr("Cho phép Dockie trong Trợ năng để tuỳ chỉnh bảng chuyển ứng dụng ⌘Tab.",
+                                    "Allow Dockie in Accessibility to customize the ⌘Tab switcher."))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Button(tr("Mở phần Trợ năng", "Open Accessibility")) {
@@ -136,6 +136,13 @@ private struct SwitcherToggle: View {
                                 openPrivacy("Accessibility")
                             }
                         }
+                    } else if QuickAccess.shared.isCompact {
+                        Label(tr("Dockie đang điều khiển ⌘Tab ở chế độ thu gọn", "Dockie handles ⌘Tab in compact mode"),
+                              systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                    } else if store.config.switcher.iconSize < 128 {
+                        Label(tr("Chưa thể thu gọn. Đang dùng kích thước của macOS.",
+                                 "Compact mode unavailable. Using the macOS panel size."), systemImage: "info.circle")
+                            .foregroundStyle(.secondary)
                     } else if !QuickAccess.shared.isRunning {
                         Label(tr("Đang kết nối lại với Dock của macOS…", "Reconnecting to the macOS Dock…"), systemImage: "clock")
                             .foregroundStyle(.secondary)
@@ -206,8 +213,8 @@ struct LookTab: View {
                     }
                 } footer: {
                     if isSwitcher {
-                        Text(tr("Cỡ biểu tượng áp dụng cho ứng dụng được chọn. Dockie tự thu nhỏ để khớp với vị trí bấm của macOS.",
-                                "Icon size sets the maximum for the selected app. Icons shrink to fit the macOS click targets."))
+                        Text(tr("Dưới 128 pt, Dockie thu gọn bảng ⌘Tab theo cỡ biểu tượng. Ở 128 pt, macOS điều khiển việc chuyển ứng dụng.",
+                                "Below 128 pt, Dockie resizes the ⌘Tab panel with the icons. At 128 pt, macOS handles switching."))
                     } else {
                         Text(tr("Nếu dock dài hơn màn hình, Dockie tự thu nhỏ biểu tượng cho vừa.", "Dockie shrinks icons to fit the screen when needed."))
                     }
