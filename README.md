@@ -1,4 +1,4 @@
-![Dock Studio, miễn phí cho máy Mac](docs/01-gioi-thieu.png)
+![Dock Studio, miễn phí cho máy Mac](docs/bia.png)
 
 # Dock Studio
 
