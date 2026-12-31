@@ -3,9 +3,10 @@ https://github.com/dkaraush/tinyasr
 https://huggingface.co/TelegramMessenger/TinyASR
 
 Dockie includes the TinyASR runtime, Vietnamese and English/Spanish/Italian/
-Portuguese speech models, and TinyPar. See LICENSE-TinyASR.txt for the Apache
-License 2.0. TinyASR credits YODAS v3 (ESPnet, CC BY 3.0) as its primary source
-of training data. Individual source credits are available at
+Portuguese speech models, TinyLID for spoken language identification, and
+TinyPar. See LICENSE-TinyASR.txt for the Apache License 2.0. TinyASR credits
+YODAS v3 (ESPnet, CC BY 3.0) as its primary source of training data.
+Individual source credits are available at
 https://huggingface.co/datasets/espnet/yodas3.
 
 Silero VAD
