@@ -58,7 +58,7 @@ struct QuickWindow {
     let title: String
     let minimized: Bool
     let current: Bool
-    private let rank: Int
+    let rank: Int
 
     /// Match public AX frames to the compositor's front-to-back list. No screenshots,
     /// private window IDs, or Screen Recording permission are needed.
@@ -290,18 +290,27 @@ struct QuickAccessView: View {
     let frame: CGRect
     let choose: (Int) -> Void
 
+    @Environment(\.colorScheme) private var systemScheme
+    private var theme: Theme { Store.shared.theme }
+    private var accent: Color { theme.tint ?? theme.accent }
+    private let sceneScale = 0.86
+    private var topMargin: Double { Room.gap(.full, theme, sceneScale, pets: 0) }
+
     private var visible: Range<Int> {
-        let count = min(7, windows.count, max(1, Int((frame.height - 120) / 56)))
+        let count = min(7, windows.count, max(1, Int((Double(frame.height) - 112 - topMargin) / 56)))
         let start = min(max(0, selected - count / 2), windows.count - count)
         return start..<(start + count)
     }
 
     var body: some View {
+        let width = min(470, frame.width - 40)
+        let shape = DockShape(radius: theme.radius, pixel: theme.pixel)
         VStack(spacing: 4) {
             HStack {
-                Label(tr("Truy cập nhanh", "Quick Access"), systemImage: "macwindow.on.rectangle").foregroundStyle(.primary)
+                Image(systemName: "macwindow.on.rectangle").foregroundStyle(accent)
+                Text(tr("Truy cập nhanh", "Quick Access"))
                 Spacer()
-                Text("\(selected + 1) / \(windows.count)").monospacedDigit()
+                Text("\(selected + 1) / \(windows.count)").monospacedDigit().foregroundStyle(accent)
             }.font(.headline).padding(.horizontal, 12).padding(.vertical, 7)
             ForEach(visible, id: \.self) { i in
                 Button { choose(i) } label: { row(windows[i], i == selected) }
@@ -311,31 +320,65 @@ struct QuickAccessView: View {
                 Text(tr("Thả ⌥ để chuyển cửa sổ", "Release ⌥ to switch"))
                 Spacer()
                 Text(tr("Esc để huỷ", "Esc to cancel"))
-            }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 6)
+            }.font(.callout).foregroundStyle(Theme.dim).padding(.horizontal, 12).padding(.vertical, 6)
         }
-        .frame(width: min(450, frame.width - 60))
         .padding(10)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
-        .padding(8)
+        .frame(width: width)
+        .background(alignment: .top) {
+            // Reuse the theme preview as a still. Fade its texture before the window list.
+            if Scene.moves(theme.id) {
+                let head = Scene.head * sceneScale
+                DockStrip(id: theme.id, W: width, H: 56, k: sceneScale)
+                    .frame(height: head + 56, alignment: .bottom)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .black, location: 0.49),
+                        .init(color: .black.opacity(0.28), location: 0.64),
+                        .init(color: .clear, location: 0.9)
+                    ], startPoint: .top, endPoint: .bottom))
+                    .offset(y: -head)
+                    .allowsHitTesting(false)
+            }
+        }
+        .background {
+            if let backing = theme.panelBacking {
+                shape.fill(backing).background(.regularMaterial, in: shape)
+                    .overlay(shape.strokeBorder(theme.separator.opacity(0.6)))
+            } else if theme.id == .kinhtrong {
+                shape.fill(.black.opacity(0.45)).glassEffect(.clear, in: shape)
+                    .overlay(shape.strokeBorder(theme.separator))
+            } else {
+                Color.clear.glassEffect(.regular, in: shape)
+            }
+        }
+        .padding(.top, topMargin)
+        .padding([.horizontal, .bottom], 8)
         .fixedSize()
+        .environment(\.colorScheme, theme.scheme ?? systemScheme)
+        .environment(\.locale, AppLanguage.current.locale)
     }
 
     private func row(_ window: QuickWindow, _ active: Bool) -> some View {
-        HStack(spacing: 12) {
-            if let icon = window.app.icon { Image(nsImage: icon).resizable().frame(width: 36, height: 36) }
+        let shape = DockShape(radius: theme.tileRadius, pixel: theme.pixel)
+        return HStack(spacing: 12) {
+            if let icon = window.app.bundleURL.map({ Apps.shared.icon($0.path) }) ?? window.app.icon {
+                Image(nsImage: theme.pixel ? Apps.shared.pixelated(icon) : icon)
+                    .resizable().interpolation(theme.pixel ? .none : .high)
+                    .saturation(theme.icon == .mono && !active ? 0 : 1)
+                    .frame(width: 36, height: 36)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(window.title.isEmpty ? tr("Cửa sổ không tên", "Untitled Window") : window.title)
                     .font(.system(size: 14, weight: .semibold)).truncationMode(.middle)
-                Text(window.app.localizedName ?? "").font(.callout).foregroundStyle(.secondary)
+                Text(window.app.localizedName ?? "").font(.callout).foregroundStyle(Theme.dim)
             }.lineLimit(1)
             Spacer()
             if window.minimized { Image(systemName: "minus.circle").accessibilityLabel(tr("Đã thu nhỏ", "Minimized")) }
             else if window.app.isHidden { Image(systemName: "eye.slash").accessibilityLabel(tr("Đã ẩn", "Hidden")) }
-            if active { Image(systemName: "return").foregroundStyle(Color.accentColor) }
+            if active { Image(systemName: "return").foregroundStyle(accent) }
         }
         .padding(.horizontal, 12).frame(height: 52)
-        .background(Color.accentColor.opacity(active ? 0.2 : 0), in: .rect(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.accentColor.opacity(active ? 0.8 : 0), lineWidth: 1.5))
+        .background(accent.opacity(active ? 0.18 : 0), in: shape)
+        .overlay(shape.strokeBorder(accent.opacity(active ? 0.85 : 0), lineWidth: 1.5))
         .contentShape(Rectangle())
     }
 }

@@ -72,7 +72,7 @@ struct PopFrame: View {
         }
         .padding(18)
         .tint(theme.tint)
-        .background { if let b = backing { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(b) } }
+        .background { if let b = theme.panelBacking { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(b) } }
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
         .scaleEffect(up ? 1 : 0.94, anchor: .bottom).opacity(up ? 1 : 0)
         .padding(12)
@@ -81,9 +81,6 @@ struct PopFrame: View {
         .environment(\.locale, AppLanguage.current.locale)
         .environment(\.colorScheme, theme.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light))
         .onAppear { withAnimation(.spring(duration: 0.24, bounce: 0.12)) { up = true } }
-    }
-    private var backing: Color? {
-        theme.id == .ben ? River.colors(River.hour).bottom.opacity(0.8) : theme.panel
     }
 }
 

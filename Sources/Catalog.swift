@@ -67,6 +67,9 @@ struct Theme {
     var pixel: Bool { icon == .pixel }
 
     var tint: Color? { id == .kinh || id == .kinhtrong ? nil : panelAccent ?? accent }
+    var panelBacking: Color? {
+        id == .ben ? River.colors(River.hour).bottom.opacity(0.8) : panel
+    }
     /// Chữ phụ trong bảng: màu cố định vì kính làm chìm kiểu .secondary trên nền đặc.
     static var dim: Color {
         let t = Store.shared.theme
