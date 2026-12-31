@@ -95,57 +95,6 @@ struct Ghost: ButtonStyle {
     }
 }
 
-struct MusicPanel: Seen {
-    @State private var showLyrics = false
-    @State private var scrub: Double?
-    var seen: some View {
-        let m = Music.shared
-        VStack(spacing: 14) {
-            HStack(spacing: 14) {
-                ArtView(size: 84, radius: 12)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(m.hasTrack ? m.title : tr("Chưa phát nhạc", "Not Playing")).font(.system(size: 16, weight: .semibold)).lineLimit(2)
-                    Text(m.hasTrack ? m.artist : tr("Mở Spotify, YouTube, SoundCloud… rồi phát một bài.", "Play a track in Spotify, YouTube, SoundCloud or another player.")).font(.system(size: 13)).foregroundStyle(Theme.dim).lineLimit(2)
-                    if m.hasTrack, let s = m.source, s.name != m.artist { Text(s.name).font(.system(size: 11)).foregroundStyle(Theme.dim).padding(.top, 2) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if m.hasTrack && m.duration > 0 {
-                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                    let t = scrub ?? m.now
-                    VStack(spacing: 4) {
-                        GeometryReader { g in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(.primary.opacity(0.15)); Capsule().fill(.tint).frame(width: g.size.width * (t / m.duration).clamped(0, 1))
-                            }.frame(height: 6).frame(maxHeight: .infinity).contentShape(Rectangle())
-                                .gesture(DragGesture(minimumDistance: 0).onChanged { scrub = ($0.location.x / g.size.width).clamped(0, 1) * m.duration }
-                                    .onEnded { _ in if let s = scrub { m.seek(s) }; scrub = nil })
-                        }.frame(height: 14)
-                        HStack { Text(VN.clock(t)); Spacer(); Text(VN.clock(m.duration)) }.font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.dim)
-                    }
-                }
-            }
-            HStack(spacing: 10) {
-                btn("backward.end.fill", 16, tr("Bài trước", "Previous Track")) { m.command("previous track") }
-                btn(m.playing ? "pause.fill" : "play.fill", 24, m.playing ? tr("Tạm dừng", "Pause") : tr("Phát", "Play")) { m.command("playpause") }
-                btn("forward.end.fill", 16, tr("Bài tiếp", "Next Track")) { m.command("next track") }
-            }.frame(maxWidth: .infinity)
-                .overlay(alignment: .trailing) {
-                    if m.hasTrack && m.hasLyrics { btn("quote.bubble\(showLyrics ? ".fill" : "")", 15, tr("Lời bài hát", "Lyrics")) { showLyrics.toggle(); if showLyrics { m.loadLyrics() } } }
-                }
-            if m.hasTrack && !m.allowed {
-                Button(m.hasLyrics ? tr("Cho phép Dockie điều khiển \(m.source?.name ?? "trình phát")", "Allow Dockie to control \(m.source?.name ?? "the player")") : tr("Cho phép đọc tên bài từ \(m.source?.app ?? "trình phát")", "Allow track access in \(m.source?.app ?? "the player")")) { Script.permission(m.source!.id, ask: true) { s in if s == 0 { m.refresh() } else { openPrivacy("Automation") } } }.controlSize(.large)
-            }
-            if showLyrics && m.hasTrack && m.hasLyrics {
-                if m.lyrics.isEmpty { Text(m.lyricState).font(.system(size: 13)).foregroundStyle(Theme.dim).frame(height: 60).follow(m.title) { _ in m.loadLyrics() } }
-                else { LyricsView() }
-            }
-        }.frame(width: 320)
-    }
-    private func btn(_ s: String, _ size: Double, _ l: String, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) { Image(systemName: s).font(.system(size: size)).frame(width: 36, height: 34) }.buttonStyle(Ghost(pad: 3)).help(l).accessibilityLabel(l)
-    }
-}
-
 struct LyricsView: Seen {
     var seen: some View {
         let m = Music.shared

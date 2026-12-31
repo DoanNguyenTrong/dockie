@@ -6,7 +6,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .music: tr("Nhạc", "Music"); case .calendar: tr("Lịch", "Calendar"); case .clock: tr("Đồng hồ", "Clock"); case .weather: tr("Thời tiết", "Weather")
+        case .music: tr("Trình phát", "Media"); case .calendar: tr("Lịch", "Calendar"); case .clock: tr("Đồng hồ", "Clock"); case .weather: tr("Thời tiết", "Weather")
         case .system: tr("Hệ thống", "System"); case .focus: tr("Tập trung", "Focus"); case .clipboard: tr("Bảng nhớ tạm", "Clipboard")
         case .voice: tr("Ghi âm", "Recordings"); case .capture: tr("Chụp và quay màn hình", "Screen Capture"); case .pet: tr("Thú nuôi", "Pets")
         case .quota: tr("Hạn mức AI", "AI Usage")
@@ -14,7 +14,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     }
     var detail: String {
         switch self {
-        case .music: tr("Spotify, Apple Music, YouTube, SoundCloud, VLC… Có lời bài hát với Spotify và Apple Music", "Spotify, Apple Music, YouTube, SoundCloud, VLC… Lyrics for Spotify and Apple Music")
+        case .music: tr("Nhận diện ứng dụng đang phát âm thanh, chọn nguồn và điều khiển phát lại.", "See which apps are playing audio, choose a source and control playback.")
         case .calendar: tr("Sự kiện kế tiếp, lịch tháng kèm âm lịch", "Next event, monthly calendar and lunar dates")
         case .clock: tr("Giờ hiện tại và giờ các thành phố khác", "Local time and world clocks")
         case .weather: tr("Nhiệt độ, 12 giờ tới và 5 ngày tới", "Temperature, 12-hour and 5-day forecasts")
@@ -29,7 +29,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .music: "music.note"; case .calendar: "calendar"; case .clock: "clock"; case .weather: "cloud.sun"
+        case .music: "play.rectangle.fill"; case .calendar: "calendar"; case .clock: "clock"; case .weather: "cloud.sun"
         case .system: "cpu"; case .focus: "timer"; case .clipboard: "doc.on.clipboard"
         case .voice: "mic"; case .capture: "camera.viewfinder"; case .pet: "pawprint"
         case .quota: sign("gauge.medium", "gauge")

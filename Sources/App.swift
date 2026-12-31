@@ -127,12 +127,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         every(0.2) { [weak self] in guard self?.fakeMouse == false else { return }; let o = SystemDock.barShowing; self?.docks.forEach { if $0.overview != o { $0.overview = o } } }
         every(2) { if self.uses(.system) { SystemStats.shared.tick() } }
-        every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["BEN_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["BEN_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
+        every(1) { if self.uses(.music) { Music.shared.listen() } }
         every(0.8) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
         every(60) { Updater.shared.tick() }; DispatchQueue.main.asyncAfter(deadline: .now() + 20) { Updater.shared.tick() }
         Pulse.at("tiện ích, thùng rác, nhạc")
         every(30) { [weak self] in guard self?.docks.isEmpty == false else { return }; self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
-        refreshWidgets(); if store.config.dockEnabled { Trash.shared.tick() }; _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
+        refreshWidgets(); if store.config.dockEnabled { Trash.shared.tick() }; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
         Apps.shared.setBadges(store.config.dockEnabled && store.config.badges)
         Focus.shared.onFinish = { [weak self] in
             guard let c = self?.docks.first, let s = c.slot(id: "w:focus") else { return }
@@ -234,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func uses(_ k: WidgetKind) -> Bool {
         (!docks.isEmpty && Store.shared.ws.widgets.contains(k)) || (Arranger.shared.editing && k != .clipboard && k != .quota)
     }
-    private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() }; if uses(.quota), !fakeMouse || ProcessInfo.processInfo.environment["BEN_QUOTA"] != nil { Quota.shared.tick() } }
+    private func refreshWidgets() { if uses(.music) { Music.shared.listen() }; if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() }; if uses(.quota), !fakeMouse || ProcessInfo.processInfo.environment["BEN_QUOTA"] != nil { Quota.shared.tick() } }
     let fakeMouse = ProcessInfo.processInfo.environment["BEN_MOUSE"] != nil
     private func moved() { if fakeMouse { return }; let p = NSEvent.mouseLocation; docks.forEach { $0.pointer(p) } }
     /// Những phần cấu hình làm đổi bố cục dock.
@@ -380,7 +380,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         check("lời hỏi trình duyệt ngăn cột đúng cách", [false, true].allSatisfy { let t = Player.tabScript("com.google.Chrome", safari: $0); return t.contains("set sep to character id 9\ntell") && !t.contains("& tab &") })
         check("chọn tab có bài, giữ tab lần trước", Player.pick(tabs, last: "")?.page.title == "Me at the zoo" && Player.pick(tabs, last: "https://vimeo.com/1")?.page.title == "Phim" && Player.pick("", last: "") == nil)
         check("Firefox: đọc tên cửa sổ, bỏ cửa sổ riêng tư", Player.gecko("Me at the zoo - YouTube — Mozilla Firefox")?.title == "Me at the zoo" && Player.gecko("Me at the zoo - YouTube — Mozilla Firefox Private Browsing") == nil && Player.gecko("Hộp thư — Mozilla Firefox") == nil)
-        check("tiến trình phụ quy về đúng trình duyệt", Player.owner("com.google.Chrome.helper", running: ["com.google.Chrome", "com.google.Chrome.helper", "com.google"]) == "com.google.Chrome" && Player.owner("com.anthropic.claudefordesktop.helper", running: ["com.anthropic.claudefordesktop", "com.anthropic.claudefordesktop.helper"]) == nil && Player.owner("com.apple.WebKit.GPU", running: []) == nil)
         let grouped = ThemeGroup.allCases.flatMap(\.ids)
         check("mỗi giao diện nằm đúng một nhóm", grouped.count == ThemeID.allCases.count && Set(grouped) == Set(ThemeID.allCases))
         let run = { (luck: Int) in (0..<300).map { n in stride(from: 0.0, to: Breath.turn, by: 0.5).compactMap { Breath.at((Double(n) + $0 / Breath.turn) * Breath.turn, luck: luck)?.kind }.first } }, b1 = run(11), b2 = run(12)

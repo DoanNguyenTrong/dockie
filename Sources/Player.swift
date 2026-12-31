@@ -1,5 +1,4 @@
 import AppKit
-import CoreAudio
 import os
 
 /// Nguồn phát ngoài Spotify và Apple Music: trang nhạc, video trong trình duyệt và các trình phát khác.
@@ -28,30 +27,6 @@ enum Player {
 
     /// Hỏi app đang chạy trước, vì app để ngoài thư mục Applications có thể chưa có trong danh mục của macOS.
     static func url(_ id: String) -> URL? { NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
-
-    // MARK: Ai đang phát ra tiếng
-
-    static func audible() -> Set<String> {
-        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain), n: UInt32 = 0
-        let sys = AudioObjectID(kAudioObjectSystemObject)
-        guard AudioObjectGetPropertyDataSize(sys, &a, 0, nil, &n) == 0, n > 0 else { return [] }
-        var ids = [AudioObjectID](repeating: 0, count: Int(n) / 4)
-        guard AudioObjectGetPropertyData(sys, &a, 0, nil, &n, &ids) == 0 else { return [] }
-        var out = Set<String>()
-        for i in ids.prefix(Int(n) / 4) {
-            var on: UInt32 = 0, m: UInt32 = 4; a.mSelector = kAudioProcessPropertyIsRunningOutput
-            guard AudioObjectGetPropertyData(i, &a, 0, nil, &m, &on) == 0, on != 0 else { continue }
-            var s: Unmanaged<CFString>?; m = UInt32(MemoryLayout<Unmanaged<CFString>?>.size); a.mSelector = kAudioProcessPropertyBundleID
-            if AudioObjectGetPropertyData(i, &a, 0, nil, &m, &s) == 0, let b = s?.takeRetainedValue() as String?, !b.isEmpty { out.insert(b) }
-        }
-        return out
-    }
-    /// Tiến trình phụ của trình duyệt phát tiếng thay cho app chính.
-    static func owner(_ b: String, running: Set<String>) -> String? {
-        if b == "com.apple.WebKit.GPU" { return running.contains("com.apple.Safari") ? "com.apple.Safari" : nil }
-        // macOS liệt kê cả tiến trình phụ (com.google.Chrome.helper) như một app, nên chỉ nhận app mà mình biết cách đọc.
-        return running.filter { (b == $0 || b.hasPrefix($0 + ".")) && kind($0) != nil }.max { $0.count < $1.count }
-    }
 
     // MARK: Đọc trang
 
