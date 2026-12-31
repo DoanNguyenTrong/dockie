@@ -56,7 +56,8 @@ final class DockController: NSObject {
     private var link: Beat?
     private var last = 0.0, drawn = 0.0, pace = Pace()
     private var amp = 0.0, mx = 0.0, mouse = CGPoint(x: -999, y: 999), prevMouseX = -999.0
-    private var inside = false, covered = false, edgeReveal = false
+    private var inside = false, covered = false
+    private(set) var edgeReveal = false
     /// Dock cũ đang bị gọi lên (Mission Control, hoặc một app xin chú ý): Dockie luôn hiện để che nó, nhưng không được xê dịch.
     var overview = false { didSet { if overview != oldValue { wake() } } }
     var menuOpen = false { didSet { sync() } }
@@ -227,7 +228,9 @@ final class DockController: NSObject {
         let now = onScreen && shown && xs && p.y >= -2 && p.y <= top
         if now != inside { inside = now }
         if abs(p.x - was.x) + abs(p.y - was.y) > 0.5 { moved = CACurrentMediaTime() }
-        let edge = onScreen && xs && p.y >= -3 && p.y <= 3
+        // The macOS Dock can reserve space on just one display. Its physical
+        // bottom edge and the bottom of our inset panel should both reveal Dockie.
+        let edge = onScreen && xs && (abs(p.y) <= 3 || abs(s.y - screen.frame.minY) <= 3)
         if !edge { edgeAt = nil; edgeSpent = false }
         if edge, full == .no { edgeReveal = true } else if edge, full == .space { nudge() }
         else if edgeReveal && !(onScreen && p.x > state.x0 - 40 && p.x < state.x0 + state.total + 40 && p.y < top + 36) { edgeReveal = false }

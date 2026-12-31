@@ -16,8 +16,18 @@ enum Full: String {
     static func space(_ s: NSScreen) -> Bool {
         guard let (conn, copy) = calls, let l = copy(conn())?.takeRetainedValue() as? [[String: Any]] else { return false }
         let id = (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }.map { CFUUIDCreateString(nil, $0) as String }
-        // Tắt "Displays have separate Spaces" thì mọi màn hình chung một mục tên Main.
-        let d = l.first { $0["Display Identifier"] as? String == id } ?? l.first { $0["Display Identifier"] as? String == "Main" }
+        return space(displayID: id, in: l)
+    }
+
+    static func space(displayID: String?, in displays: [[String: Any]]) -> Bool {
+        let d = displays.first { entry in
+            guard let key = entry["Display Identifier"] as? String else { return false }
+            // With separate Spaces disabled, a single Main entry describes every
+            // display. Never borrow another display's current Space in a mixed list.
+            if key == "Main" { return displays.count == 1 }
+            guard let displayID else { return false }
+            return key.caseInsensitiveCompare(displayID) == .orderedSame
+        }
         return ((d?["Current Space"] as? [String: Any])?["type"] as? Int) == 4
     }
 
