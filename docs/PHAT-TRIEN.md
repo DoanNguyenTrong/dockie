@@ -17,9 +17,9 @@ Khi đang sửa, dùng `FAST="-Onone -j8" ./build.sh` để dựng nhanh vào c�
 
 `Sources/Language.swift` quản lý ngôn ngữ giao diện. Đặt chuỗi trong `tr("Tiếng Việt", "English")` ở lúc hiển thị để tránh giữ bản dịch cũ trong bộ nhớ đệm. macOS chọn ngôn ngữ hộp thoại cấp quyền theo hệ thống từ `Assets/*.lproj`.
 
-`Sources/QuickAccess.swift` chỉ bật khi người dùng chọn Truy cập nhanh. Dockie dò cửa sổ qua Trợ năng và dùng sự kiện bàn phím để nhận ⌥Tab. Tắt dock thì ngừng tạo bảng dock, trả Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh.
+Trong **Cài đặt → Giao diện**, hai tuỳ chọn **Dock** và **Trình chuyển ứng dụng** hoạt động độc lập. Khi bật **Trình chuyển ứng dụng**, Dockie trang trí viền bảng ⌘Tab theo giao diện đã chọn. macOS vẫn xử lý phím tắt, sắp xếp biểu tượng và chuyển ứng dụng. Phần trang trí không cần quyền Trợ năng hay Ghi màn hình. Chạy `Tests/QuickAccess.sh` để kiểm tra.
 
-Bảng Truy cập nhanh dùng chung giao diện với dock, kể cả khi tắt dock. Phần đầu bảng dùng cảnh tĩnh từ `DockStrip`. Các biểu tượng nằm trên một hàng, tên ứng dụng ở dưới và tiêu đề cửa sổ đang chọn ở trên. Chạy `Tests/QuickAccess.sh --render` để xem từng giao diện trong `build/quick-access/`.
+Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào còn mở, kể cả khi tắt trang trí. Khi tắt dock, Dockie trả lại Dock macOS và khôi phục kích thước những cửa sổ đã chỉnh.
 
 Chọn **Mô hình** và **Ngôn ngữ** ngay trong bảng ghi âm. Bảng này và Cài đặt dùng chung `SpeechPickers`. Bấm biểu tượng bong bóng thoại cạnh bản ghi để xem hoặc ẩn bản chép lời. Nút **Sao chép** lấy toàn bộ văn bản. Chạy `Tests/run.sh Tests/VoicePanelTests.swift --render` để xem bản tiếng Việt và tiếng Anh trong `build/voice-panel/`.
 

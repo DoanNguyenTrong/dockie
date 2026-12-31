@@ -1,6 +1,6 @@
 # Dockie for macOS
 
-Dockie runs in the menu bar. Its customizable dock and Quick Access window switcher work independently. Open the menu bar icon to reach **Settings** even if you turn both off.
+Dockie adds a customizable dock and optional themed edges to the macOS app switcher. You can always open **Settings** from the Dockie menu bar icon, even when both features are off.
 
 ## Build and launch
 
@@ -21,22 +21,14 @@ To install the app at `/Applications/Dockie.app`, run `./build.sh install`. This
 
 Choose **English** in the welcome window or in **Cài đặt → Chung → Ngôn ngữ**. Dockie starts in Vietnamese. The choice updates the interface immediately and persists across launches. macOS controls the language of system permission dialogs. The spoken language for recognition is separate.
 
-## Switch windows
+## Customize the dock and app switcher
 
-Open **Settings → Appearance**. **Dock** starts on and **Quick Access** starts off. Turning off the dock restores the macOS Dock if Dockie was replacing it. Turning the dock back on reapplies your replacement preference.
+In **Settings → Appearance**, choose a theme and turn either feature on or off independently.
 
-Choose a theme in **Appearance** to style both the dock and Quick Access. The switcher keeps the theme even when the dock is off. Animated themes show a still scene above the icons.
+- **Dock** starts on. If Dockie was replacing the macOS Dock, turning this off restores it. Turning it back on reapplies your replacement preference.
+- **App Switcher** starts off. Turn it on to decorate the edges of the macOS app switcher with your theme. This works with the dock off and requires neither Accessibility nor Screen Recording permission.
 
-Enable **Quick Access** and allow Dockie in **System Settings → Privacy & Security → Accessibility**. Dockie checks again when permission changes. Each window has an icon with the app name underneath. The selected window’s title appears above the row, so you can distinguish windows of the same app. Minimized windows remain available. If the icons fill the screen, keep pressing Tab to move along the row.
-
-| Shortcut | Action |
-|---|---|
-| Hold Option (Alt) and press Tab | Select the next window |
-| Hold Shift and Option and press Tab | Select the previous window |
-| Release Option, press Return or click an icon | Bring the selected window forward |
-| Escape | Cancel without changing windows |
-
-Command+Tab still opens the macOS app switcher. Quick Access does not require Screen Recording.
+Hold Command and press Tab to switch apps as usual. macOS controls the icons, app order and selection. Dockie appears in the switcher while its Settings or Welcome window is open, even if the decoration is off. When both windows are closed, Dockie leaves the switcher and stays available in the menu bar.
 
 ## Transcribe audio
 
@@ -61,6 +53,6 @@ Tests/QuickAccess.sh
 Tests/run.sh Tests/VoicePanelTests.swift
 ```
 
-The integration, Quick Access and recording popup tests need a logged-in graphical session. Run `Tests/QuickAccess.sh --render` to save previews of every theme in `build/quick-access/`. To exercise real window activation and restoration from a terminal with Accessibility access, use `Tests/QuickAccess.sh --windows`. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
+The integration and recording popup tests need a logged-in graphical session. Run `Tests/run.sh Tests/VoicePanelTests.swift --render` for English and Vietnamese transcript previews in `build/voice-panel/`.
 
 Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.

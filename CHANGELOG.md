@@ -3,7 +3,7 @@
 ## Dockie trên nhánh dev
 
 - Đổi tên ứng dụng thành Dockie, giữ cấu hình cũ và hỗ trợ chọn tiếng Việt hoặc tiếng Anh ngay trong Cài đặt.
-- Bật riêng dock và trình chuyển cửa sổ ⌥Tab trong mục Giao diện.
+- Bật riêng dock và phần trang trí viền bảng ⌘Tab của macOS trong mục Giao diện. Dockie xuất hiện trong bảng này khi bạn mở Cài đặt hoặc màn hình chào.
 - Chuyển ghi âm thành văn bản ngay trên Mac với Telegram TinyASR đi kèm hoặc Apple Speech. Hỗ trợ chọn ngôn ngữ nói, tự chép lời khi dừng ghi và sao chép kết quả.
 
 ## 1.1 (31/12/2026)

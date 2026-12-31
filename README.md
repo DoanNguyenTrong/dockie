@@ -2,7 +2,7 @@
 
 [English setup guide](docs/GETTING-STARTED.md) · [Kế hoạch triển khai](docs/PLAN.md)
 
-Dùng thanh dock có phong cảnh, tiện ích và thú nuôi, hoặc chuyển cửa sổ bằng ⌥Tab. Bạn có thể bật cả hai trong **Cài đặt → Giao diện**.
+Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn cũng có thể dùng cùng giao diện để trang trí viền trình chuyển ứng dụng ⌘Tab của macOS.
 
 **[Tự dựng Dockie](#tự-dựng)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
@@ -18,7 +18,7 @@ Dùng thanh dock có phong cảnh, tiện ích và thú nuôi, hoặc chuyển c
 ## Bắt đầu
 
 - **Ngôn ngữ** — Chọn Tiếng Việt hoặc English ở màn hình chào hoặc **Cài đặt → Chung**.
-- **Truy cập nhanh** — Bật trong **Cài đặt → Giao diện** và cấp quyền Trợ năng cho Dockie. Giữ ⌥ (Alt) và bấm Tab để chuyển giữa các cửa sổ, kể cả cửa sổ cùng ứng dụng. Giữ thêm ⇧ để lùi. Thả ⌥ để chọn, bấm Esc để huỷ. Khi tắt dock, bạn vẫn mở được Cài đặt từ thanh menu.
+- **Trình chuyển ứng dụng** — Bật trong **Cài đặt → Giao diện** để trang trí viền bảng ⌘Tab. Bạn vẫn chuyển ứng dụng như thường lệ, kể cả khi tắt dock. Tính năng này không cần quyền Trợ năng hay Ghi màn hình. Dockie xuất hiện trong bảng ⌘Tab khi cửa sổ Cài đặt hoặc màn hình chào đang mở.
 - **Ghi âm** — Trong **Cài đặt → Ghi âm**, chọn mô hình và ngôn ngữ nói. Telegram TinyASR có sẵn tiếng Việt, Anh, Tây Ban Nha, Ý và Bồ Đào Nha. Apple Speech dùng các ngôn ngữ macOS hỗ trợ. Chọn **Tải về** nếu máy chưa có ngôn ngữ đó.
 - **Chép lời** — Bấm biểu tượng văn bản cạnh bản ghi hoặc bật tự động chép lời. Dockie sẽ tự ghi khi bật tuỳ chọn này vì không đọc được bản ghi do Voice Memos lưu. Tệp âm thanh và văn bản theo từng mô hình nằm ở `~/Music/Dockie`. Có thể đổi mô hình rồi chép lại cùng một bản ghi.
 
@@ -40,7 +40,7 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy.
 
 | Quyền | Dùng để |
 |---|---|
-| Accessibility | Chuyển cửa sổ bằng ⌥Tab, hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
+| Accessibility | Hiện số thông báo, cho biểu tượng nhảy khi có thông báo mới, đọc menu của app khi bạn bấm chuột phải, co cửa sổ lại để không nằm dưới dock, và bấm dừng, chuyển bài trên trình duyệt |
 | Screen Recording | Chụp, quay màn hình, ghi tiếng của máy |
 | Microphone | Ghi âm, quay video kèm tiếng |
 | Calendar | Hiện sự kiện kế tiếp |
