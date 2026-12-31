@@ -383,8 +383,10 @@ final class RegionPicker: NSView {
 
 struct VoicePanel: View {
     @Bindable var st = Store.shared
+    @State private var expanded: URL?
     var body: some View {
         let v = Voice.shared
+        let transcripts = Transcripts.shared
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 14) {
                 Button { v.toggle() } label: {
@@ -423,15 +425,33 @@ struct VoicePanel: View {
             if v.files.isEmpty { Text(st.config.useVoiceMemos && Memos.shared.ready ? tr("Bản ghi sẽ nằm trong app Voice Memos.", "Recordings will be saved in Voice Memos.") : tr("Bản ghi sẽ nằm trong thư mục Nhạc, mục Dockie.", "Recordings will be saved in Music/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
             else {
                 VStack(spacing: 2) { ForEach(v.files.prefix(5), id: \.self) { u in
+                    let request = TranscriptRequest(audio: u, model: st.config.speechModel)
                     HStack(spacing: 4) {
                         Button { v.play(u) } label: { HStack(spacing: 9) { Image(systemName: v.playing == u ? "stop.fill" : "play.fill").font(.system(size: 12)).frame(width: 16); Text(u.deletingPathExtension().lastPathComponent).font(.system(size: 13)).lineLimit(1); Spacer(minLength: 0) } }.buttonStyle(Ghost(pad: 7)).disabled(v.on)
-                        TranscriptButton(audio: u)
+                        TranscriptButton(request: request, expanded: $expanded)
                         Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }.buttonStyle(Ghost(pad: 6)).help(tr("Hiện trong Finder", "Show in Finder")).accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
                         Button { v.remove(u) } label: { Image(systemName: "trash") }.buttonStyle(Ghost(pad: 6)).help(tr("Bỏ bản ghi và văn bản vào Thùng rác", "Move recording and transcripts to Trash")).accessibilityLabel(tr("Bỏ bản ghi và văn bản vào Thùng rác", "Move recording and transcripts to Trash"))
                     }.font(.system(size: 13)).onDrag { NSItemProvider(object: u as NSURL) }
+                    if expanded == u {
+                        TranscriptDetail(request: request, compact: true).id(request)
+                            .padding(10)
+                            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            .padding(.horizontal, 6).padding(.bottom, 4)
+                    }
                 } }.padding(.horizontal, -6)
             }
-        }.frame(width: 320).onAppear { v.reload(); ScreenAccess.shared.missing = !ScreenAccess.shared.granted }
+        }.frame(width: 320)
+        .onAppear {
+            v.reload()
+            ScreenAccess.shared.missing = !ScreenAccess.shared.granted
+            if let selected = transcripts.selected, v.files.prefix(5).contains(selected) {
+                expanded = selected
+            } else if st.config.autoTranscribe, let latest = v.files.first {
+                let request = TranscriptRequest(audio: latest, model: st.config.speechModel)
+                if FileManager.default.fileExists(atPath: request.output.path) { expanded = latest }
+            }
+        }
+        .onChange(of: transcripts.selected) { _, audio in expanded = audio }
     }
 }
 

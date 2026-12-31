@@ -145,13 +145,26 @@ private struct AppleLanguagePicker: View {
     }
 }
 
-private struct TranscriptDetail: View {
+struct TranscriptDetail: View {
     let request: TranscriptRequest
+    var compact = false
     private let transcripts = Transcripts.shared
     @State private var text = ""
     @State private var copied = false
     @State private var readFailed = false
     @State private var refresh = 0
+    @State private var textHeight: CGFloat = 0
+
+    static func copy(_ text: String, to pasteboard: NSPasteboard = .general) -> Bool {
+        pasteboard.clearContents()
+        return pasteboard.setString(text, forType: .string)
+    }
+
+    private var transcriptText: some View {
+        Text(verbatim: text).textSelection(.enabled).lineSpacing(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     var body: some View {
         let busy = transcripts.contains(request)
@@ -159,24 +172,34 @@ private struct TranscriptDetail: View {
         let voice = Voice.shared
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Button { voice.play(request.audio) } label: {
-                    Image(systemName: voice.playing == request.audio ? "stop.fill" : "play.fill")
-                }.disabled(voice.on || voice.starting).accessibilityLabel(tr("Phát hoặc dừng", "Play or stop"))
-                Button { NSWorkspace.shared.activateFileViewerSelecting([request.audio]) } label: {
-                    Image(systemName: "folder")
-                }.accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
-                Text(request.model.title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                if compact {
+                    Text(tr("Bản chép lời", "Transcript")).font(.headline)
+                } else {
+                    Button { voice.play(request.audio) } label: {
+                        Image(systemName: voice.playing == request.audio ? "stop.fill" : "play.fill")
+                    }.disabled(voice.on || voice.starting).accessibilityLabel(tr("Phát hoặc dừng", "Play or stop"))
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([request.audio]) } label: {
+                        Image(systemName: "folder")
+                    }.accessibilityLabel(tr("Hiện trong Finder", "Show in Finder"))
+                    Text(request.model.title).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
                 Spacer()
                 if busy {
                     ProgressView().controlSize(.small)
                     Text(transcripts.active == request ? tr("Đang chép…", "Transcribing…") : tr("Đang chờ", "Queued"))
                     Button(tr("Huỷ", "Cancel")) { transcripts.cancel(request) }
                 } else if !text.isEmpty {
-                    Button(copied ? tr("Đã chép", "Copied") : tr("Sao chép", "Copy")) {
-                        NSPasteboard.general.clearContents()
-                        copied = NSPasteboard.general.setString(text, forType: .string)
+                    Button {
+                        copied = Self.copy(text)
+                    } label: {
+                        Label(copied ? tr("Đã chép", "Copied") : tr("Sao chép", "Copy"),
+                              systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }.task(id: copied) {
+                        guard copied else { return }
+                        try? await Task.sleep(for: .seconds(2))
+                        if !Task.isCancelled { copied = false }
                     }
-                    if unsaved == nil {
+                    if !compact && unsaved == nil {
                         Button(tr("Mở .txt", "Open .txt")) { NSWorkspace.shared.open(request.output) }
                     }
                 } else if readFailed {
@@ -195,7 +218,15 @@ private struct TranscriptDetail: View {
                 Text(tr("Không lưu được tệp. Hãy sao chép văn bản.", "Couldn’t save the file. Copy the text to keep it.")).foregroundStyle(.secondary)
             }
             if !text.isEmpty {
-                Text(text).textSelection(.enabled).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                if compact {
+                    ScrollView {
+                        transcriptText.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { textHeight = $0 }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(112, max(20, textHeight)))
+                } else {
+                    transcriptText
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh += 1 }
@@ -214,19 +245,24 @@ private struct TranscriptDetail: View {
     }
 }
 
-/// Quick route from a recent recording to its transcript. Reopen saved text without re-running inference.
+/// Expand a recording in place. Reopen saved text without re-running inference.
 struct TranscriptButton: View {
-    let audio: URL
+    let request: TranscriptRequest
+    @Binding var expanded: URL?
+
     var body: some View {
         let transcripts = Transcripts.shared
-        let request = TranscriptRequest(audio: audio, model: Store.shared.config.speechModel)
-        let title = tr("Chuyển thành văn bản hoặc xem bản đã lưu", "Transcribe or view saved text")
+        let open = expanded == request.audio
+        let title = open ? tr("Ẩn bản chép lời", "Hide transcript")
+                         : tr("Chuyển thành văn bản hoặc xem bản đã lưu", "Transcribe or view saved text")
         Button {
-            transcripts.selected = audio
-            if transcripts.unsaved[request] == nil { transcripts.enqueue(request) }
-            AppDelegate.shared.openSettings(.recordings)
+            if open { expanded = nil; return }
+            expanded = request.audio
+            transcripts.selected = request.audio
+            if transcripts.unsaved[request] == nil && transcripts.failures[request] == nil { transcripts.enqueue(request) }
         } label: {
-            if transcripts.contains(request) { ProgressView().controlSize(.mini) }
+            if open { Image(systemName: "text.bubble.fill").foregroundStyle(Store.shared.theme.tint ?? .primary) }
+            else if transcripts.contains(request) { ProgressView().controlSize(.mini) }
             else { Image(systemName: "text.bubble") }
         }.buttonStyle(Ghost(pad: 6)).help(title).accessibilityLabel(title)
     }
