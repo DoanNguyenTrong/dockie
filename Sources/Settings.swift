@@ -89,6 +89,13 @@ struct ThemeSwatch: View {
                 }
             }.frame(height: 118).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Color.accentColor : .primary.opacity(0.1), lineWidth: selected ? 3 : 1))
+                .overlay(alignment: .topTrailing) {
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill").font(.title3)
+                            .symbolRenderingMode(.palette).foregroundStyle(.white, Color.accentColor)
+                            .background(.white, in: Circle()).padding(7).accessibilityHidden(true)
+                    }
+                }
             VStack(alignment: .leading, spacing: 1) { Text(t.name).font(.system(size: 13, weight: .semibold)); Text(t.note).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(2) }
         }.contentShape(Rectangle())
     }
@@ -152,68 +159,59 @@ struct LookTab: View {
         let size = isSwitcher ? $s.config.switcher.iconSize : $s.config.iconSize
         let magnify = isSwitcher ? $s.config.switcher.magnify : $s.config.magnify
         let magnifyOn = isSwitcher ? $s.config.switcher.magnifyOn : $s.config.magnifyOn
-        Form {
-            if isSwitcher {
-                SwitcherToggle()
-            } else {
+        ThemeBrowser(selection: theme, isSwitcher: isSwitcher) {
+            Form {
+                if isSwitcher {
+                    SwitcherToggle()
+                } else {
+                    Section {
+                        Toggle(isOn: $s.config.dockEnabled) {
+                            Text(tr("Bật Dock", "Enable Dock"))
+                            Text(tr("Hiện thanh Dockie với ứng dụng, tiện ích và thú nuôi.",
+                                    "Show Dockie with your apps, widgets and pets."))
+                        }
+                    } footer: {
+                        if !s.config.dockEnabled {
+                            Text(tr("Mở Cài đặt từ biểu tượng Dockie trên thanh menu để bật lại dock.",
+                                    "Use the Dockie menu bar icon to open Settings and turn the dock back on."))
+                        }
+                    }
+                }
                 Section {
-                    Toggle(isOn: $s.config.dockEnabled) {
-                        Text(tr("Bật Dock", "Enable Dock"))
-                        Text(tr("Hiện thanh Dockie với ứng dụng, tiện ích và thú nuôi.",
-                                "Show Dockie with your apps, widgets and pets."))
+                    LabeledContent(tr("Cỡ biểu tượng", "Icon size")) {
+                        HStack {
+                            Slider(value: size, in: isSwitcher ? 56...128 : 32...72, step: 1)
+                            Text("\(Int(size.wrappedValue)) pt").monospacedDigit().frame(width: 52, alignment: .trailing)
+                        }
+                    }
+                    Toggle(isSwitcher ? tr("Phóng to ứng dụng được chọn", "Magnify selection") : tr("Phóng to khi rê chuột", "Magnify on hover"),
+                           isOn: magnifyOn)
+                    if magnifyOn.wrappedValue {
+                        LabeledContent(tr("Mức phóng to", "Magnification")) {
+                            HStack {
+                                Slider(value: magnify, in: 1.1...2, step: 0.05)
+                                Text("\(Int((magnify.wrappedValue * 100).rounded()))%").monospacedDigit().frame(width: 52, alignment: .trailing)
+                            }
+                        }
+                    }
+                    if isSwitcher {
+                        Toggle(tr("Hiện tên ứng dụng được chọn", "Show selected app name"), isOn: $s.config.switcher.showLabels)
+                        Toggle(tr("Hiện số thông báo", "Show notification badges"), isOn: $s.config.switcher.badges)
+                    } else {
+                        Toggle(tr("Hiện tên khi rê chuột", "Show names on hover"), isOn: $s.config.showLabels)
+                        Toggle(tr("Hiện thú nuôi trên dock", "Show pets on the dock"), isOn: Binding(get: { !Pets.shared.hidden }, set: { Pets.shared.hidden = !$0 }))
+                    }
+                    if theme.wrappedValue == .ben {
+                        Toggle(tr("Thuyền trên mặt nước", "Boat on the river"), isOn: isSwitcher ? $s.config.switcher.showBoat : $s.config.showBoat)
                     }
                 } footer: {
-                    if !s.config.dockEnabled {
-                        Text(tr("Mở Cài đặt từ biểu tượng Dockie trên thanh menu để bật lại dock.",
-                                "Use the Dockie menu bar icon to open Settings and turn the dock back on."))
+                    if isSwitcher {
+                        Text(tr("Cỡ biểu tượng áp dụng cho ứng dụng được chọn. Dockie tự thu nhỏ để khớp với vị trí bấm của macOS.",
+                                "Icon size sets the maximum for the selected app. Icons shrink to fit the macOS click targets."))
+                    } else {
+                        Text(tr("Nếu dock dài hơn màn hình, Dockie tự thu nhỏ biểu tượng cho vừa.", "Dockie shrinks icons to fit the screen when needed."))
                     }
                 }
-            }
-            Section {
-                Picker(tr("Chủ đề", "Theme"), selection: theme) {
-                    ForEach(ThemeGroup.allCases) { group in
-                        Section(group.title) {
-                            ForEach(group.ids) { id in Text(Theme.all[id]!.name).tag(id) }
-                        }
-                    }
-                }.pickerStyle(.menu)
-                AppearancePreview(isSwitcher: isSwitcher)
-                LabeledContent(tr("Cỡ biểu tượng", "Icon size")) {
-                    HStack {
-                        Slider(value: size, in: isSwitcher ? 56...128 : 32...72, step: 1)
-                        Text("\(Int(size.wrappedValue)) pt").monospacedDigit().frame(width: 52, alignment: .trailing)
-                    }
-                }
-                Toggle(isSwitcher ? tr("Phóng to ứng dụng được chọn", "Magnify selection") : tr("Phóng to khi rê chuột", "Magnify on hover"),
-                       isOn: magnifyOn)
-                if magnifyOn.wrappedValue {
-                    LabeledContent(tr("Mức phóng to", "Magnification")) {
-                        HStack {
-                            Slider(value: magnify, in: 1.1...2, step: 0.05)
-                            Text("\(Int((magnify.wrappedValue * 100).rounded()))%").monospacedDigit().frame(width: 52, alignment: .trailing)
-                        }
-                    }
-                }
-                if isSwitcher {
-                    Toggle(tr("Hiện tên ứng dụng được chọn", "Show selected app name"), isOn: $s.config.switcher.showLabels)
-                    Toggle(tr("Hiện số thông báo", "Show notification badges"), isOn: $s.config.switcher.badges)
-                } else {
-                    Toggle(tr("Hiện tên khi rê chuột", "Show names on hover"), isOn: $s.config.showLabels)
-                    Toggle(tr("Hiện thú nuôi trên dock", "Show pets on the dock"), isOn: Binding(get: { !Pets.shared.hidden }, set: { Pets.shared.hidden = !$0 }))
-                }
-                if theme.wrappedValue == .ben {
-                    Toggle(tr("Thuyền trên mặt nước", "Boat on the river"), isOn: isSwitcher ? $s.config.switcher.showBoat : $s.config.showBoat)
-                }
-            } footer: {
-                if isSwitcher {
-                    Text(tr("Cỡ biểu tượng áp dụng cho ứng dụng được chọn. Dockie tự thu nhỏ để khớp với vị trí bấm của macOS.",
-                            "Icon size sets the maximum for the selected app. Icons shrink to fit the macOS click targets."))
-                } else {
-                    Text(tr("Nếu dock dài hơn màn hình, Dockie tự thu nhỏ biểu tượng cho vừa.", "Dockie shrinks icons to fit the screen when needed."))
-                }
-            }
-            ForEach(ThemeGroup.allCases) { g in
-                Section(g.title) { ThemeGrid(ids: g.ids, selection: theme, isSwitcher: isSwitcher).padding(.vertical, 6) }
             }
         }
     }
