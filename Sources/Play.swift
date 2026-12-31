@@ -7,7 +7,7 @@ enum PlayKind: String, CaseIterable, Identifiable {
     static let menu: [PlayKind] = [.ball, .wand, .butterfly, .bubbles, .hide, .dance]
     var id: String { rawValue }
     var title: String { switch self { case .ball: tr("Ném bóng", "Fetch"); case .wand: tr("Cần câu", "Wand"); case .butterfly: tr("Đuổi bướm", "Butterfly"); case .bubbles: tr("Bong bóng", "Bubbles"); case .hide: tr("Trốn tìm", "Hide and Seek"); case .dance: tr("Nhảy múa", "Dance"); case .tag: tr("Đuổi nhau", "Tag") } }
-    var symbol: String { switch self { case .ball: "tennisball"; case .wand: "wand.and.rays"; case .butterfly: "camera.macro"; case .bubbles: "bubbles.and.sparkles"; case .hide: "eyes"; case .dance: "music.note"; case .tag: "hare" } }
+    var symbol: String { switch self { case .ball: sign("tennisball", "circle.circle"); case .wand: "wand.and.rays"; case .butterfly: "camera.macro"; case .bubbles: sign("bubbles.and.sparkles", "sparkles"); case .hide: "eyes"; case .dance: "music.note"; case .tag: "hare" } }
     var note: String { switch self { case .ball: tr("Chạy theo, tha bóng về", "Chase and return the ball"); case .wand: tr("Rê chuột trên dock để nhử", "Move the pointer to tease"); case .butterfly: tr("Rình bướm, bướm đậu lên mũi", "Let it land on a nose"); case .bubbles: tr("Nhảy lên làm vỡ", "Jump to pop them"); case .hide: tr("Bấm vào lúc thú ló đầu", "Click when a head pops up"); case .dance: tr("Cả đàn nhún theo nhịp", "Everyone moves to the beat"); case .tag: "" } }
 }
 
@@ -159,10 +159,10 @@ extension Pets {
 
 // MARK: - Vẽ đồ chơi
 
-struct ToyLayer: View {
+struct ToyLayer: Seen {
     var g: Game; var ground: Double; var k: Double
     private let H = DockController.windowH
-    var body: some View {
+    var seen: some View {
         ZStack(alignment: .topLeading) {
             switch g.kind {
             case .ball: at(g.x, g.y, 12 * k, 12 * k) { c, s in ballArt(c, s.width / 2, g.spin) }

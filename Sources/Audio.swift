@@ -22,7 +22,7 @@ struct SoundDevice: Identifiable, Equatable { var id: String; var name: String }
         for n in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] { NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.reload() } }
     }
     func reload() {
-        inputs = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices.map { SoundDevice(id: $0.uniqueID, name: $0.localizedName) }
+        inputs = AVCaptureDevice.DiscoverySession(deviceTypes: Machine.mics, mediaType: .audio, position: .unspecified).devices.map { SoundDevice(id: $0.uniqueID, name: $0.localizedName) }
         defaultInput = AVCaptureDevice.default(for: .audio)?.localizedName ?? ""
         outputs = Self.devices().filter { Self.hasOutput($0) && Self.number($0, kAudioDevicePropertyIsHidden) == 0 }.compactMap { d in
             guard let u = Self.text(d, kAudioDevicePropertyDeviceUID), let n = Self.text(d, kAudioObjectPropertyName) else { return nil }
@@ -116,6 +116,7 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
 
     func start() async throws {
         if capturesSystem {
+            guard #available(macOS 13, *) else { throw CocoaError(.featureUnsupported) }
             let c = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let d = c.displays.first else { throw CocoaError(.featureUnsupported) }
             let k = SCStreamConfiguration(); k.width = 2; k.height = 2; k.minimumFrameInterval = CMTime(value: 1, timescale: 1); k.capturesAudio = true; k.sampleRate = 48000; k.channelCount = 2
@@ -167,7 +168,7 @@ final class SoundRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         micLevel = c.audioChannels.map { Double($0.averagePowerLevel) }.max() ?? -160; put(b, system: false, level: micLevel)
     }
     func stream(_ s: SCStream, didOutputSampleBuffer b: CMSampleBuffer, of t: SCStreamOutputType) {
-        guard t == .audio else { return }
+        guard #available(macOS 13, *), t == .audio else { return }
         var sum = 0.0, n = 0
         try? b.withAudioBufferList { l, _ in for x in l { guard let p = x.mData?.assumingMemoryBound(to: Float.self) else { continue }; let c = Int(x.mDataByteSize) / 4; for i in 0..<c { sum += Double(p[i] * p[i]) }; n += c } }
         sysLevel = n > 0 && sum > 0 ? 10 * log10(sum / Double(n)) : -160; put(b, system: true, level: sysLevel)
@@ -227,12 +228,12 @@ enum Mixer {
 }
 
 /// Hai ô chọn dùng chung cho ghi âm và quay màn hình.
-struct SourcePickers: View {
+struct SourcePickers: Seen {
     @Binding var mic: Bool
     @Binding var system: Bool
     var deviceWidth: CGFloat = 210
     @Bindable private var st = Store.shared
-    var body: some View {
+    var seen: some View {
         let io = AudioIO.shared
         VStack(alignment: .leading, spacing: 9) {
             line(tr("Đầu vào", "Input"), "mic", Binding(get: { !mic ? "-" : io.inputs.contains { $0.id == st.config.micID } ? st.config.micID : "" }, set: { mic = $0 != "-"; if $0 != "-" { st.config.micID = $0 } })) {
@@ -240,15 +241,20 @@ struct SourcePickers: View {
                 Text(io.defaultInput.isEmpty ? tr("Mặc định", "Default") : tr("Mặc định (\(io.defaultInput))", "Default (\(io.defaultInput))")).tag("")
                 ForEach(io.inputs) { Text($0.name).tag($0.id) }
             }
-            line(tr("Đầu ra", "Output"), "speaker.wave.2", Binding(get: { system ? io.output : "-" }, set: { system = $0 != "-"; if $0 != "-" { io.use($0) } })) {
-                Text(tr("Không ghi", "Off")).tag("-"); Divider()
-                ForEach(io.outputs) { Text($0.name).tag($0.id) }
+            if Machine.hears {
+                line(tr("Đầu ra", "Output"), "speaker.wave.2", Binding(get: { system ? io.output : "-" }, set: { system = $0 != "-"; if $0 != "-" { io.use($0) } })) {
+                    Text(tr("Không ghi", "Off")).tag("-"); Divider()
+                    ForEach(io.outputs) { Text($0.name).tag($0.id) }
+                }
+                if system { Text(tr("Ghi tiếng đang phát trong máy. Chọn loa khác thì macOS cũng phát ra loa đó.", "Records the sound playing on your Mac. Changing the output also switches the system speakers.")).font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+            } else {
+                Text(tr("Thu tiếng của máy cần macOS 13 trở lên.", "System audio recording requires macOS 13 or later."))
+                    .font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
-            if system { Text(tr("Ghi tiếng đang phát trong máy. Chọn loa khác thì macOS cũng phát ra loa đó.", "Records the sound playing on your Mac. Changing the output also switches the system speakers.")).font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
         }.font(.system(size: 13)).onAppear { io.reload() }
     }
     private func line<C: View>(_ t: String, _ icon: String, _ b: Binding<String>, @ViewBuilder _ c: () -> C) -> some View {
-        HStack(spacing: 8) { Image(systemName: icon).frame(width: 18); Text(t); Spacer(minLength: 12); Picker("", selection: b) { c() }.labelsHidden().frame(maxWidth: deviceWidth, alignment: .trailing).accessibilityLabel(t) }
+        HStack(spacing: 8) { Image(systemName: icon).frame(width: 18); Text(t); Spacer(minLength: 12); SwiftUI.Picker("", selection: b) { c() }.labelsHidden().frame(maxWidth: deviceWidth, alignment: .trailing).accessibilityLabel(t) }
     }
 }
 
@@ -306,12 +312,12 @@ struct SourcePickers: View {
     func openApp() { if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.VoiceMemos") { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }; Popup.shared.close() }
 }
 
-struct MemosRow: View {
+struct MemosRow: Seen {
     @Bindable private var st = Store.shared
-    var body: some View {
+    var seen: some View {
         let m = Memos.shared
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(tr("Lưu vào Voice Memos", "Save to Voice Memos")); Spacer(); Toggle("", isOn: $st.config.voiceMemos).labelsHidden().toggleStyle(.switch).tint(Color(hex: 0x34B45A)).controlSize(.mini).accessibilityLabel(tr("Lưu vào Voice Memos", "Save to Voice Memos")) }
+            HStack { Text(tr("Lưu vào Voice Memos", "Save to Voice Memos")); Spacer(); SwiftUI.Toggle("", isOn: $st.config.voiceMemos).labelsHidden().toggleStyle(.switch).tint(Color(hex: 0x34B45A)).controlSize(.mini).accessibilityLabel(tr("Lưu vào Voice Memos", "Save to Voice Memos")) }
             if st.config.voiceMemos {
                 if !m.note.isEmpty { Text(m.note).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
                 if m.ready {

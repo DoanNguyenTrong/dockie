@@ -23,10 +23,18 @@ enum Main {
         if a.contains("--hide-dock-test") { print(SystemDock.hide()); return }
         let app = NSApplication.shared
         if let i = a.firstIndex(of: "--badges"), a.count > i + 1 { try? Apps.badgeReport().write(toFile: a[i + 1], atomically: true, encoding: .utf8); return }
-        if a.contains("--login-status") { print(SystemDock.loginStatus == .enabled); return }
+        if a.contains("--backdrops") { // đo thời gian vẽ nền từng giao diện
+            let only = ProcessInfo.processInfo.environment["BEN_ONLY"]
+            for t in ThemeID.allCases where only == nil || only!.split(separator: ",").contains(Substring(t.rawValue)) { var o = t.rawValue
+                for w in [true, false] { Backdrop.purge(); let q = CACurrentMediaTime(); _ = Backdrop.image(t, 1, 72, wide: w); o += String(format: " %.0f", (CACurrentMediaTime() - q) * 1000) }
+                if let d = ProcessInfo.processInfo.environment["BEN_OUT"] { for tiled in [true, false] { if let c = Backdrop.shot(t, 1, 72, 3400, tiled: tiled) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(d)/\(t.rawValue)-\(tiled).png")) } } }
+                print(o); fflush(stdout) }
+            return
+        }
+        if a.contains("--login-status") { print(SystemDock.loginStatus == .on); return }
         if let i = a.firstIndex(of: "--icon"), a.count > i + 1 { AppIcon.write(a[i + 1]); return }
         app.setActivationPolicy(.accessory)
-        app.delegate = AppDelegate.shared
+        Pulse.start(); app.delegate = AppDelegate.shared
         app.run()
     }
 }
@@ -47,13 +55,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let me = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "-").filter { $0.processIdentifier != getpid() && $0.activationPolicy != .prohibited }
-        if ProcessInfo.processInfo.environment["BEN_HOME"] == nil, let o = me.first { o.activate(); exit(0) }
+        if ProcessInfo.processInfo.environment["BEN_HOME"] == nil, let o = me.first { o.bring(); exit(0) }
 
         signal(SIGTERM, SIG_IGN)
         term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main); term?.setEventHandler { RunLoop.main.perform { NSApp.terminate(nil) } /* ngoài hàng đợi chính, để còn chờ được video chốt tệp */ }; term?.resume()
-        let store = Store.shared
-        if store.config.shouldHideSystemDock { SystemDock.hide() } else { SystemDock.restore() }
-        buildDocks(); buildMenuBar()
+        Pulse.at("đọc cấu hình"); let store = Store.shared; if Pulse.light { Pulse.lighten(&store.config) }
+        Pulse.at("ẩn Dock macOS"); if store.config.shouldHideSystemDock { SystemDock.hide() } else { SystemDock.restore() }
+        Pulse.at("dựng dock"); Pulse.remember(); buildDocks(); Pulse.at("thanh menu"); buildMenuBar()
         QuickAccess.shared.setEnabled(store.config.quickAccessEnabled)
         var lastKey = key(), lastScreens = store.config.allScreens, lastWs = store.ws, lastLook = "\(store.config.theme) \(store.config.iconSize)"
         var lastLanguage = store.config.language
@@ -85,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.docks.forEach { $0.checkCover(); $0.sync() }
             }
         }
-        Pets.shared.wakeUp(); observeRunning()
+        Pulse.at("thú và app đang mở"); Pets.shared.wakeUp(); observeRunning()
 
         let move: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         monitors = [
@@ -97,7 +105,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ]
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.buildDocks() }
         let wc = NSWorkspace.shared.notificationCenter
-        for x in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] { wc.addObserver(forName: x, object: nil, queue: .main) { [weak self] _ in self?.docks.forEach { $0.checkCover() } } }
+        for x in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] { wc.addObserver(forName: x, object: nil, queue: .main) { [weak self] _ in
+            self?.docks.forEach { $0.checkCover() }; for d in [0.05, 0.25] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { self?.docks.forEach { $0.checkCover() } } }
+        } }
 
         for x in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] { NotificationCenter.default.addObserver(forName: x, object: nil, queue: .main) { [weak self] _ in self?.docks.forEach { $0.checkCover(); $0.sync() } } }
         wc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
@@ -105,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, a.processIdentifier != getpid(), a.activationPolicy == .regular { Popup.shared.close() }
         }
         var healed = Date.distantPast
-        _ = Motion.watch; watchTab(); SystemDock.findBar()
+        Pulse.at("tìm Dock macOS"); _ = Motion.watch; watchTab(); SystemDock.findBar()
         every(0.7) { [weak self] in guard let self else { return }; self.docks.forEach { $0.settle(); $0.checkCover(); $0.checkPointer() }; if ProcessInfo.processInfo.environment["BEN_SELFTEST"] == nil { Room.shared.tick(self.docks) } }
         every(3) {
             // Dock macOS bị trả lại ngoài ý muốn thì ẩn lại.
@@ -117,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["BEN_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["BEN_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
         every(0.8) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
         every(60) { Updater.shared.tick() }; DispatchQueue.main.asyncAfter(deadline: .now() + 20) { Updater.shared.tick() }
+        Pulse.at("tiện ích, thùng rác, nhạc")
         every(30) { [weak self] in guard self?.docks.isEmpty == false else { return }; self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
         refreshWidgets(); if store.config.dockEnabled { Trash.shared.tick() }; _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
         Apps.shared.setBadges(store.config.dockEnabled && store.config.badges)
@@ -133,7 +144,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             default: Voice.shared.toggle() }
         }
         HotKeys.install()
-        if !store.config.welcomed { openWelcome() }
+        Pulse.at("màn chào"); if !store.config.welcomed { openWelcome() }
+        Pulse.at("đã mở xong"); DispatchQueue.main.async { Pulse.settled() }
+        if ProcessInfo.processInfo.environment["BEN_MODAL"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let a = NSAlert(); a.messageText = "Thử hộp thoại để lâu"; a.runModal() } }
+        if let h = ProcessInfo.processInfo.environment["BEN_HANG"].flatMap(Double.init) { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Pulse.at("kẹt giả để thử"); Thread.sleep(forTimeInterval: h) } }
         let args = CommandLine.arguments
         if args.contains("--relaunch-test") { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.relaunch("capture") } }
         if let i = args.firstIndex(of: "--panel"), args.count > i + 1, let k = WidgetKind(rawValue: args[i + 1]) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.show(k) } }
@@ -203,7 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func relaunch(_ panel: String? = nil) {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.1; done; open \"$0\" ${2:+--args --panel $2}", Bundle.main.bundlePath, "\(getpid())", panel ?? ""]
-        guard (try? p.run()) != nil else { return }
+        if ProcessInfo.processInfo.environment["BEN_HOME"] == nil { guard (try? p.run()) != nil else { return } }      // lúc thử thì chỉ thoát, không mở app thật
         relaunching = true; NSApp.terminate(nil)
     }
     func applicationWillTerminate(_ n: Notification) {
@@ -215,9 +229,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func every(_ t: Double, _ f: @escaping () -> Void) { let x = Timer(timeInterval: t, repeats: true) { _ in f() }; x.tolerance = t * 0.2; RunLoop.main.add(x, forMode: .common); timers.append(x) }
     private func uses(_ k: WidgetKind) -> Bool {
-        (!docks.isEmpty && Store.shared.ws.widgets.contains(k)) || (Arranger.shared.editing && k != .clipboard)
+        (!docks.isEmpty && Store.shared.ws.widgets.contains(k)) || (Arranger.shared.editing && k != .clipboard && k != .quota)
     }
-    private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() } }
+    private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() }; if uses(.quota), !fakeMouse || ProcessInfo.processInfo.environment["BEN_QUOTA"] != nil { Quota.shared.tick() } }
     let fakeMouse = ProcessInfo.processInfo.environment["BEN_MOUSE"] != nil
     private func moved() { if fakeMouse { return }; let p = NSEvent.mouseLocation; docks.forEach { $0.pointer(p) } }
     /// Những phần cấu hình làm đổi bố cục dock.
@@ -400,6 +414,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         s.ws.widgets = [.music]; s.ws.setSpan(.music, 1); c.rebuild(); p = mid(.music); v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("thẻ 1×1 bấm mở bảng", Popup.shared.isOpen); Popup.shared.close()
         let old = #"{"id":"x","name":"a","symbol":"star","apps":[],"folders":[],"widgets":["music"]}"#; check("đọc cấu hình cũ", (try? JSONDecoder().decode(Workspace.self, from: Data(old.utf8)))?.span(.music) == 3)
         s.ws.widgets = [.music, .pet]; s.ws.spans = nil; c.rebuild()
+        let l = [(17, 2, 2026), (6, 2, 2027), (25, 7, 2025), (31, 12, 2026)].map { Lunar.of(day: $0.0, month: $0.1, year: $0.2) }
+        check("âm lịch: Tết 2026, Tết 2027, tháng sáu nhuận, hôm 31/12/2026", l.map { "\($0.day)/\($0.month)\($0.leap ? "n" : "")" } == ["1/1", "1/1", "1/6n", "23/11"])
+        quotaTest(check); paceTest(check); steadyTest(c, check)
+    }
+    private func quotaTest(_ check: (String, Bool) -> Void) {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Saigon")!
+        let now = c.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 13))!, z = "(Asia/Saigon)"
+        let w = Quota.readClaude("You are currently using your subscription\n\nCurrent session: 12% used · resets 3:30pm \(z)\nCurrent week (all models): 45.5% used · resets Jan 3 at 9am \(z)\nCurrent week (Sonnet only): 3% used\n\nLast 24h", now: now)
+        check("hạn mức Claude: đọc ba dòng", w.map(\.span) == [.session(5), .week(nil), .week("Sonnet")] && w.map(\.used) == [12, 45.5, 3])
+        check("hạn mức Claude: giờ làm mới", w.first?.resets == now + 9000 && w[1].resets == c.date(from: DateComponents(year: 2027, month: 1, day: 3, hour: 9)) && w[2].resets == nil)
+        check("hạn mức Claude: chưa đăng nhập thì trống", Quota.readClaude("Estimated cost:        $0.0000\nUsage:                 0 input, 0 output").isEmpty)
+        let j = try! JSONSerialization.jsonObject(with: Data(#"{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":6,"windowDurationMins":300,"resetsAt":1798875117},"secondary":{"usedPercent":71,"windowDurationMins":10080,"resetsAt":1798975117}}}}"#.utf8)) as! [String: Any], q = Quota.readCodex(j)
+        check("hạn mức Codex", q.kind == .ok && q.windows.map(\.span) == [.session(5), .week(nil)] && q.tight(now)?.used == 71 && q.tight(Date(timeIntervalSince1970: 1_799_000_000)) == nil)
+        check("hạn mức Codex: chưa đăng nhập", Quota.readCodex(["error": ["message": "Not logged in"]]).kind == .signedOut)
+    }
+    private func paceTest(_ check: (String, Bool) -> Void) {
+        var p = Pace(), t = 0.0; for _ in 0..<400 { t += 0.0166; p.tick(0.0166, t, mode: .auto) }; check("máy kịp thì giữ 60 hình", !p.half)
+        for _ in 0..<400 { t += 0.04; p.tick(0.04, t, mode: .auto) }; check("chỉ máy Intel mới tự xuống 30", p.half == Machine.intel)
+        var cu = Config(); check("mặc định: có bản mới thì hỏi", cu.updates == .ask && AskWindow.due("9.0", cu))
+        cu.laterVersion = "9.0"; cu.laterUntil = Date().timeIntervalSince1970 + 60; check("bấm Để sau thì chưa hỏi lại bản đó", !AskWindow.due("9.0", cu) && AskWindow.due("9.1", cu))
+        cu.laterUntil = 0; check("quá ba ngày thì hỏi lại", AskWindow.due("9.0", cu))
+        cu.updates = .auto; check("tự cập nhật thì không hỏi", !AskWindow.due("9.0", cu) && cu.autoUpdate); cu.updates = .off; check("tắt kiểm tra thì không hỏi", !AskWindow.due("9.0", cu) && !cu.autoUpdate)
+        let nl = NoteLine.read([("9.1", "**Mới**\n\n- Một `mã`\n- Hai\n\n## Cài đặt\n\n1. Bỏ"), ("9.0", "Chữ thường\n\nSHA-256: x")]); check("đọc ghi chú phát hành", nl.map(\.kind) == [.version, .head, .item, .item, .version, .text] && nl[1].text == "Mới")
+        p.tick(0.04, t, mode: .full); check("chọn luôn 60 thì không xuống", !p.half); p.tick(0.01, t, mode: .calm); check("chọn 30 thì xuống", p.half)
+    }
+    /// Dock cũ bị gọi lên bao nhiêu lần thì dock này vẫn đứng yên từng điểm ảnh.
+    private func steadyTest(_ c: DockController, _ check: (String, Bool) -> Void) {
+        let f = c.panel.frame, r = c.dockRect
+        c.overview = true; let a = c.panel.frame == f && c.dockRect == r; c.settle(); c.overview = false
+        check("Dock cũ hiện lên thì dock không xê dịch", a && c.panel.frame == f && c.dockRect == r)
+        check("dock nằm đúng điểm ảnh", [f.minX, f.minY, r.minY].allSatisfy { abs($0 * 2 - ($0 * 2).rounded()) < 0.001 })
+        c.panel.setFrame(f.offsetBy(dx: 0, dy: 1), display: true); c.settle(); check("bị đẩy lệch 1 điểm thì về lại chỗ", c.panel.frame == f)
     }
     /// Kéo từ bảng chọn thật: tìm thẻ dưới con trỏ rồi gửi chuỗi chuột vào nó.
     private func galleryTest(_ c: DockController, _ v: NSView, _ ev: (NSEvent.EventType, CGPoint) -> NSEvent, _ check: @escaping (String, Bool) -> Void) {
@@ -427,6 +473,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         v.rightMouseDown(with: NSEvent.mouseEvent(with: .rightMouseDown, location: CGPoint(x: 40, y: 35), modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
         NotificationCenter.default.removeObserver(o)
+        // Dọn dẹp cần thêm vài vòng lặp chính khi máy đang bận; quá một giây thì coi là rò bộ nhớ.
+        let end = CACurrentMediaTime() + 1; var spins = 0
+        while old != nil, CACurrentMediaTime() < end { autoreleasepool { _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }; spins += 1 }
+        print("DON", old == nil, spins, String(format: "%.2f s", CACurrentMediaTime() - end + 1)); fflush(stdout)
         check("dựng lại dock lúc menu đang mở", opened && docks.first != nil && old == nil)      // dock cũ phải được giải phóng thật, nếu không bài này vô nghĩa
     }
     /// Dock phải ẩn và hiện đúng ở từng chế độ, kể cả khi Cài đặt đang mở.
@@ -451,6 +501,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("Đóng Cài đặt vẫn ẩn", { self.settings?.close() }, { c.hiddenNow && self.settings == nil }),
             ("Mở bảng thì dock hiện", { Popup.shared.show(.workspaces, c, c.slot(id: "ws")!, key: false) }, { !c.hiddenNow }),
             ("Đóng bảng thì ẩn", { Popup.shared.close(); c.pointer(far) }, { c.hiddenNow }),
+            ("Luôn hiện: dock hiện", { s.config.hideMode = .always }, { !c.hiddenNow }),
+            ("Luôn hiện: app toàn màn hình thì ẩn", { c.fakeFull = .space; c.checkCover() }, { c.hiddenNow }),
+            ("Toàn màn hình: thú chơi hay Dock cũ lên vẫn ẩn", { c.overview = true; if let a = Pets.shared.actors.first { Pets.shared.stroke(a.id) }; c.sync() }, { c.hiddenNow }),
+            ("Toàn màn hình: giữ chuột ở mép dưới thì hiện", { c.overview = false; c.pointer(edge) }, { !c.hiddenNow }),
+            ("", {}, { true }),
+            ("Toàn màn hình: chuột nằm yên thì ẩn lại", {}, { c.checkPointer(); return true }),
+            ("Toàn màn hình: đã ẩn lại", { c.checkPointer(); c.pointer(edge) }, { c.hiddenNow }),
+            ("Phủ kín: chạm mép dưới vẫn ẩn", { c.pointer(far); c.fakeFull = .cover; c.checkCover(); c.pointer(edge); c.ring(Store.finder) }, { c.hiddenNow && c.pops.isEmpty }),
+            ("Thoát toàn màn hình thì hiện lại", { c.pointer(far); c.fakeFull = Full.no; c.checkCover() }, { !c.hiddenNow }),
+            ("Về lại tự ẩn", { c.fakeFull = nil; Pets.shared.rest(); s.config.hideMode = .auto; c.sync() }, { true }),
+            ("", {}, { true }),
             ("Mission Control thì hiện", { c.overview = true }, { !c.hiddenNow }),
             ("Thoát Mission Control thì ẩn", { c.overview = false }, { c.hiddenNow }),
             ("Kéo tệp vào rồi huỷ thì ẩn", { _ = c.dropHover(CGPoint(x: f.width / 2, y: 30), []); _ = c.dropHover(nil, []); c.pointer(far) }, { c.hiddenNow }),
@@ -557,7 +618,11 @@ extension AppDelegate: NSMenuDelegate {
         for w in s.config.workspaces { m.act(w.displayName, w.symbol) { s.config.current = w.id }.state = w.id == s.config.current ? .on : .off }
         m.addItem(.separator())
         if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show Pets") : tr("Ẩn thú", "Hide Pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
-        if Updater.shared.step == .ready, Updater.shared.installBlockedReason == nil { m.act(tr("Cài bản \(Updater.shared.release?.version ?? "") và mở lại", "Install \(Updater.shared.release?.version ?? "") and Relaunch"), "arrow.down.circle") { Updater.shared.install() } }
+        if Updater.shared.step == .found || Updater.shared.step == .ready, let release = Updater.shared.release {
+            m.act(tr("Xem bản Dockie \(release.version)…", "Review Dockie \(release.version)…"), "arrow.down.circle") {
+                AskWindow.shared.show(front: true)
+            }
+        }
         m.act(tr("Ghi âm và văn bản…", "Recordings and Transcripts…"), "waveform") { self.openSettings(.recordings) }
         m.act(tr("Cài đặt…", "Settings…"), "gearshape") { self.openSettings() }.keyEquivalent = ","
         m.act(tr("Thoát Dockie", "Quit Dockie"), "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
@@ -592,7 +657,7 @@ enum AppIcon {
     }
     static func write(_ path: String) {
         MainActor.assumeIsolated {
-            let r = ImageRenderer(content: view()); r.scale = 1
+            let r = Snap(view(), 1)
             if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
         }
     }

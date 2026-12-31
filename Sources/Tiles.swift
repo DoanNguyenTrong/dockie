@@ -6,7 +6,7 @@ extension WidgetKind {
     static func width(_ n: Int) -> Double { cell * Double(n) + gap * Double(n - 1) }
     /// Cỡ mặc định, gần với cỡ của bản trước.
     var natural: Int { switch self { case .music, .calendar: 3; case .clipboard: 1; default: 2 } }
-    var sizes: ClosedRange<Int> { switch self { case .music, .calendar, .weather, .system: 1...4; default: 1...3 } }
+    var sizes: ClosedRange<Int> { switch self { case .music, .calendar, .weather, .system, .quota: 1...4; default: 1...3 } }
     func note(_ n: Int) -> String {
         switch (self, n) {
         case (.music, 1): tr("Bìa đĩa", "Album art"); case (.music, 2): tr("Bìa đĩa và nút phát", "Album art and playback"); case (.music, 3): tr("Bìa đĩa, tên bài", "Album art and title"); case (.music, _): tr("Tên bài, nút tới và lui", "Title and playback controls")
@@ -18,6 +18,7 @@ extension WidgetKind {
         case (.clipboard, 1): tr("Số đoạn đã chép", "Clip count"); case (.clipboard, 2): tr("Số đoạn, có nhãn", "Labeled clip count"); case (.clipboard, _): tr("Đoạn chép gần nhất", "Latest clip")
         case (.voice, 1): tr("Nút micro", "Microphone button"); case (.voice, 2): tr("Nút ghi, thời gian", "Record button and timer"); case (.voice, _): tr("Nút ghi, sóng âm", "Record button and waveform")
         case (.capture, 1): tr("Nút máy ảnh", "Camera button"); case (.capture, 2): tr("Chụp vùng", "Capture selection"); case (.capture, _): tr("Chụp vùng, cả màn hình, quay", "Selection, full screen and video")
+        case (.quota, 1): tr("Vòng ngoài Claude, vòng trong Codex", "Claude outside, Codex inside"); case (.quota, 2): tr("Hai vòng phần trăm", "Two usage rings"); case (.quota, 3): tr("Hai thanh phần trăm", "Two usage bars"); case (.quota, _): tr("Phần trăm, giờ làm mới", "Usage and reset times")
         case (.pet, 1): tr("Chân dung", "Portrait"); case (.pet, 2): tr("Tên, tâm trạng", "Name and mood"); case (.pet, _): tr("Tâm trạng, độ no, độ vui", "Mood, fullness and happiness")
         }
     }
@@ -47,9 +48,9 @@ extension Workspace {
     mutating func setSpan(_ k: WidgetKind, _ n: Int) { var s = spans ?? [:]; s[k.rawValue] = n; spans = s }
 }
 
-struct Ring: View {
+struct Ring: Seen {
     var v: Double; var color: Color; var base: Color; var w: Double
-    var body: some View { ZStack { Circle().stroke(base, lineWidth: w); Circle().trim(from: 0, to: v.clamped(0.001, 1)).stroke(color, style: StrokeStyle(lineWidth: w, lineCap: .round)).rotationEffect(.degrees(-90)) }.padding(w / 2) }
+    var seen: some View { ZStack { Circle().stroke(base, lineWidth: w); Circle().trim(from: 0, to: v.clamped(0.001, 1)).stroke(color, style: StrokeStyle(lineWidth: w, lineCap: .round)).rotationEffect(.degrees(-90)) }.padding(w / 2) }
 }
 
 extension WidgetTile {
@@ -60,7 +61,7 @@ extension WidgetTile {
     private func round(_ i: String, on: Bool = false, _ d: Double = 27) -> some View {
         Image(systemName: i).font(.system(size: d * 0.44 * k, weight: .semibold)).foregroundStyle(on ? .white : look.ink).frame(width: d * k, height: d * k).background(on ? Theme.rec : look.ink.opacity(0.16), in: Circle())
     }
-    private func plain(_ i: String) -> some View { Image(systemName: i).font(.system(size: 13 * k)).frame(width: 28 * k).contentTransition(.symbolEffect(.replace)) }
+    private func plain(_ i: String) -> some View { Image(systemName: i).font(.system(size: 13 * k)).frame(width: 28 * k).swapping() }
     private func gauge(_ n: String, _ v: Double) -> some View {
         ZStack {
             Ring(v: v, color: v > 0.85 ? Color(hex: 0xFF6A4D) : hot == .clear ? look.ink : hot, base: look.ink.opacity(0.18), w: 4 * k)
@@ -148,6 +149,7 @@ extension WidgetTile {
                     VStack(spacing: 1 * k) { Text(h.label).font(f(9)).foregroundStyle(look.sub); Image(systemName: Weather.symbol(h.code, h.night)).symbolRenderingMode(sky).font(.system(size: 11 * k)).frame(height: 14 * k); Text("\(Int(h.temp.rounded()))°").font(f(10.5, .semibold)).monospacedDigit() }.frame(maxWidth: .infinity)
                 } }.frame(maxWidth: .infinity)
             }.padding(.horizontal, 9 * k)
+        case (.quota, _): quota
         case (.system, 1): gauge("CPU", SystemStats.shared.cpu)
         case (.system, 3):
             let s = SystemStats.shared

@@ -2,13 +2,14 @@ import SwiftUI
 import Observation
 
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case music, calendar, clock, weather, system, focus, clipboard, voice, capture, pet
+    case music, calendar, clock, weather, system, focus, clipboard, voice, capture, pet, quota
     var id: String { rawValue }
     var title: String {
         switch self {
         case .music: tr("Nhạc", "Music"); case .calendar: tr("Lịch", "Calendar"); case .clock: tr("Đồng hồ", "Clock"); case .weather: tr("Thời tiết", "Weather")
         case .system: tr("Hệ thống", "System"); case .focus: tr("Tập trung", "Focus"); case .clipboard: tr("Bảng nhớ tạm", "Clipboard")
         case .voice: tr("Ghi âm", "Recordings"); case .capture: tr("Chụp và quay màn hình", "Screen Capture"); case .pet: tr("Thú nuôi", "Pets")
+        case .quota: tr("Hạn mức AI", "AI Usage")
         }
     }
     var detail: String {
@@ -23,6 +24,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .voice: tr("Ghi micro hoặc tiếng của máy, nghe lại ngay trên dock", "Record your microphone or Mac audio and play it back on the dock")
         case .pet: tr("Cho ăn, chơi bóng, vuốt ve bạn nhỏ trên dock", "Feed, pet and play ball with your dock companions")
         case .capture: tr("Ảnh và video theo vùng, cửa sổ hoặc cả màn hình", "Capture a region, a window or the entire screen")
+        case .quota: tr("Claude và Codex đã dùng bao nhiêu, bao giờ làm mới", "Claude and Codex usage limits and reset times")
         }
     }
     var symbol: String {
@@ -30,6 +32,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .music: "music.note"; case .calendar: "calendar"; case .clock: "clock"; case .weather: "cloud.sun"
         case .system: "cpu"; case .focus: "timer"; case .clipboard: "doc.on.clipboard"
         case .voice: "mic"; case .capture: "camera.viewfinder"; case .pet: "pawprint"
+        case .quota: sign("gauge.medium", "gauge")
         }
     }
 }
@@ -81,6 +84,7 @@ struct Config: Codable {
     var allScreens = false
     var showLabels = true
     var showBoat = true
+    var smooth = Smooth.auto    // số hình mỗi giây của cảnh
     var showOtherRunning = true
     var badges = false
     var ring = true            // nhảy khi có thông báo mới
@@ -89,7 +93,14 @@ struct Config: Codable {
     var switcher = SwitcherAppearance()
     var replaceDock = false
     var shouldHideSystemDock: Bool { dockEnabled && replaceDock }
-    var autoUpdate = true
+    var autoUpdate = true      // có tìm bản mới không
+    var askUpdate = true       // hỏi trước khi cài
+    var laterVersion = ""      // bản người dùng bấm Để sau, và hỏi lại khi nào
+    var laterUntil = 0.0
+    var updates: UpdateMode {
+        get { !autoUpdate ? .off : askUpdate ? .ask : .auto }
+        set { autoUpdate = newValue != .off; if newValue != .off { askUpdate = newValue == .ask } }
+    }
     var welcomed = false
     var workspaces: [Workspace] = []
     var current = ""

@@ -11,8 +11,8 @@ import Foundation
             HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil)!
         }
         func record(_ tag: String, name: String = "Dockie.zip", url: String? = nil,
-                    draft: Bool = false, prerelease: Bool = false) -> [String: Any] {
-            ["tag_name": tag, "draft": draft, "prerelease": prerelease, "html_url": "https://example.org/foreign",
+                    draft: Bool = false, prerelease: Bool = false, body: String = "") -> [String: Any] {
+            ["tag_name": tag, "draft": draft, "prerelease": prerelease, "body": body, "html_url": "https://example.org/foreign",
              "assets": [
                 ["name": "Other.zip", "browser_download_url": "\(base)/download/\(tag)/Other.zip"],
                 ["name": name, "browser_download_url": url ?? "\(base)/download/\(tag)/\(name)"]
@@ -22,7 +22,7 @@ import Foundation
             updater.readReleases(try JSONSerialization.data(withJSONObject: fixtures), response: response(code))
         }
         func expectFailure() {
-            guard case .failed = updater.step, updater.release == nil else { fatalError("Expected a failed release check") }
+            guard case .failed = updater.step, updater.release == nil, updater.notes.isEmpty else { fatalError("Expected a failed release check") }
         }
         try read([])
         precondition(updater.step == .empty && updater.release == nil)
@@ -39,6 +39,25 @@ import Foundation
         precondition(updater.release?.version == "2.3")
         precondition(Updater.newer("2.10", than: "2.9.99") && !Updater.newer("2.3.0", than: "2.3"))
         print("Passed empty feed, release order, canonical links and versioned filenames.")
+
+        try read([record("v2.9", body: "**Mới**\n- Chép lời\n## Cài đặt\nBỏ qua"),
+                  record("v2.10", body: "## Changes\n[More](https://example.org)\n## Installation\nSkip"),
+                  record("v3.0", name: "Other.zip", body: "Wrong archive"),
+                  record("v4.0", prerelease: true, body: "Preview"), record("v0.0", body: "Old")])
+        precondition(updater.notes.map(\.kind) == [.version, .head, .text, .version, .head, .item])
+        precondition(updater.notes.map(\.text) == ["2.10", "Changes", "[More](https://example.org)", "2.9", "Mới", "Chép lời"])
+        precondition(updater.notes[2].styled.runs.allSatisfy { $0.link == nil })
+        var config = Config()
+        config.updates = .ask
+        config.laterVersion = "2.9"
+        config.laterUntil = 100
+        precondition(!AskWindow.due("2.9", config, 99) && AskWindow.due("2.9", config, 100))
+        precondition(AskWindow.due("2.10", config, 99))
+        config.updates = .auto
+        precondition(config.autoUpdate && !AskWindow.due("2.10", config, 99))
+        config.updates = .off
+        precondition(!config.autoUpdate && !AskWindow.due("2.10", config, 99))
+        print("Passed release notes, inert Markdown links, reminders and update modes.")
 
         for code in [301, 403, 404, 429, 500] {
             try read([record("v2.0")], code: code)

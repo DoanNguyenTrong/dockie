@@ -1,6 +1,6 @@
 # Nhật ký cập nhật
 
-## Dockie 1.2 trên nhánh dev (chưa phát hành)
+## Dockie 1.3 trên nhánh dev (chưa phát hành)
 
 - Đổi tên ứng dụng thành Dockie, giữ cấu hình cũ và hỗ trợ chọn tiếng Việt hoặc tiếng Anh ngay trong Cài đặt.
 - Đưa **Chung** lên đầu thanh bên trong Cài đặt. Mục này tập hợp các tuỳ chọn về cách hoạt động của dock, mở cùng máy và cập nhật.
@@ -11,6 +11,44 @@
 - Thêm tuỳ chọn **Tự nhận diện** ngôn ngữ nói bằng TinyLID ngay trên máy.
 - Tắt **Lưu âm thanh** để chỉ lấy văn bản hoặc bấm **Bỏ âm thanh** trong lúc ghi bằng Dockie để dừng và xoá tệp đang ghi.
 - Kiểm tra bản phát hành ổn định từ [DoanNguyenTrong/dockie](https://github.com/DoanNguyenTrong/dockie/releases). Dockie đối chiếu chữ ký, mã định danh ứng dụng và phiên bản trước khi cài.
+- Tích hợp tiện ích hạn mức Claude và Codex, tự ẩn dock ở chế độ toàn màn hình, khôi phục khi ứng dụng bị kẹt và tuỳ chọn hỏi trước khi cài cập nhật.
+
+## Lịch sử Dock Studio
+
+Các phiên bản bên dưới thuộc dự án gốc. Bản Dockie trên nhánh dev dùng Apple silicon và macOS 26 để hỗ trợ chép lời trực tiếp.
+
+## 1.2.1 (31/12/2026)
+
+- Hỏi trước khi cập nhật, kèm ghi chú bản mới. Bấm một nút là tự cài.
+- Chọn được: hỏi trước, tự cập nhật, hoặc không kiểm tra.
+- Sửa lỗi dock đè lên app và video toàn màn hình.
+- Đang toàn màn hình, giữ chuột ở mép dưới để gọi dock.
+
+## 1.2 (31/12/2026)
+
+**Chạy trên máy đời cũ hơn**
+
+- Một gói dùng chung cho mọi máy Mac. Chip Intel từ macOS 12.3 Monterey, chip Apple từ macOS 14 Sonoma. Bản 1.1 chỉ chạy trên chip Apple với macOS 26.
+- Máy trước macOS 26 không có Liquid Glass thì hai giao diện kính dùng kính mờ của macOS.
+- Mục mới trong Cài đặt, thẻ Dock: Độ mượt của cảnh. Mặc định là 60 hình mỗi giây; riêng máy Intel không theo kịp thì tự xuống 30 rồi thử lên lại sau.
+- macOS 12 không cho app thu tiếng của máy, nên ghi âm và quay màn hình trên đó chỉ thu được micro. Quay một cửa sổ thì chọn từ danh sách.
+- Bản cho Intel và macOS 12 đến 15 mới được thử giả lập trên máy chip Apple, chưa thử trên máy thật. Gặp lỗi thì báo ở mục Issues.
+
+**Hạn mức AI**
+
+- Tiện ích mới cho biết Claude và Codex đã dùng bao nhiêu phần trăm và bao giờ làm mới, có bốn cỡ.
+- Cần có Claude Code, và Codex hoặc app ChatGPT, đã đăng nhập trên máy. App không đọc mật khẩu hay mã đăng nhập.
+
+**Khi app bị kẹt**
+
+- Kẹt quá 6 giây thì app ghi một tệp chẩn đoán vào `~/Library/Logs/Dock Studio`. Tệp nằm trên máy bạn, app không tự gửi đi đâu.
+- Kẹt quá 45 giây thì app trả lại Dock của macOS, thoát rồi tự mở lại một lần với giao diện nhẹ nhất.
+- Lúc mở, app không còn đứng chờ Dock của macOS khởi động lại.
+
+**Sửa lỗi**
+
+- Dock không còn tụt xuống vài điểm mỗi khi macOS gọi Dock cũ lên, thường là lúc có app cần chú ý.
+- Cầu Rồng: lửa, khói và nước không còn bị cắt ở mép trái và mép trên của cảnh.
 
 ## 1.1 (31/12/2026)
 

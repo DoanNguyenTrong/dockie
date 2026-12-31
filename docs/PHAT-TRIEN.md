@@ -121,7 +121,7 @@ Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên 
 
 ## Tự cập nhật
 
-`Sources/Update.swift` kiểm tra các bản phát hành công khai, ổn định của [DoanNguyenTrong/dockie](https://github.com/DoanNguyenTrong/dockie/releases). Kho này chưa có bản phát hành ổn định. Có thể kiểm tra ngay hoặc tắt kiểm tra tự động trong **Cài đặt → Chung → Cập nhật**. Chạy `Tests/run.sh Tests/UpdaterTests.swift` để thử với dữ liệu giả.
+`Sources/Update.swift` kiểm tra các bản phát hành công khai, ổn định của [DoanNguyenTrong/dockie](https://github.com/DoanNguyenTrong/dockie/releases). Kho này chưa có bản phát hành ổn định. Chọn hỏi trước khi cài, tự động cập nhật hoặc tắt kiểm tra trong **Cài đặt → Chung → Cập nhật**. Chạy `Tests/run.sh Tests/UpdaterTests.swift` để thử với dữ liệu giả.
 
 Trước khi cài, Dockie đối chiếu chữ ký với bản đang chạy, kiểm tra mã định danh `app.dockie.mac` và yêu cầu `CFBundleShortVersionString` trùng với phiên bản công bố và mới hơn bản hiện tại. Bản ký tạm (ad hoc) chỉ báo khi có bản mới để người dùng tự cài. Dockie đợi ghi âm, quay màn hình và chép lời hoàn tất. Nếu có kết quả chỉ lưu trong bộ nhớ, hãy sao chép rồi xoá kết quả trước khi cài.
 
@@ -135,3 +135,21 @@ Trước khi cài, Dockie đối chiếu chữ ký với bản đang chạy, ki�
 ```
 
 Lệnh thứ hai đóng gói `build/Dockie.app` đã dựng thành `build/Dockie-<phiên bản>.zip`, giải nén thử và kiểm tra lại chữ ký, tệp thực thi cùng `Info.plist`. Việc phát hành trên GitHub thực hiện thủ công. Dùng thẻ `vX.Y` hoặc `vX.Y.Z` và đính kèm tệp `Dockie-X.Y.zip` hoặc `Dockie-X.Y.Z.zip` tương ứng. Trình cập nhật bỏ qua bản nháp và bản thử nghiệm.
+
+Hộp thoại trong `Sources/Ask.swift` hiện ghi chú bản mới và cho phép hoãn cập nhật. Khi kiểm tra nguồn, dùng dữ liệu giả trong bộ kiểm thử. Bản cài đặt chỉ sử dụng kho Dockie.
+
+## Khả năng tương thích
+
+Dockie dùng các API nhận dạng giọng nói của macOS 26 và bản TinyASR cho Apple silicon. Nhánh dev giữ các lớp tương thích của Dock Studio trong mã nguồn, nhưng chỉ dựng bản arm64 cho macOS 26. Lệnh `--backdrops` đo thời gian vẽ nền. `BEN_OLD=1` và `BEN_INTEL=1` dùng để thử riêng các nhánh tương thích.
+
+## App bị kẹt
+
+`Sources/Pulse.swift`. Một luồng riêng gõ vào vòng lặp chính mỗi giây. Kẹt 6 giây thì ghi `~/Library/Logs/Dockie/ket-*.txt` (bước đang làm, máy, macOS, màn hình, mẫu của `sample`); kẹt 45 giây thì trả Dock macOS, thoát và mở lại một lần ở chế độ nhẹ. Thử bằng `BEN_HANG=60 BEN_HANG_LIMIT=12`; `BEN_MODAL=1` để chắc rằng hộp thoại mở lâu không bị tính là kẹt. Gõ vào vòng lặp chứ không vào `DispatchQueue.main`, vì hàng đợi chính đứng im khi menu mở từ trong nó.
+
+## Toàn màn hình
+
+`Sources/Full.swift`. Dock thuộc mọi Space nên macOS vẫn đặt nó lên trên app toàn màn hình; phải tự ẩn. `space`: Space của nút xanh, hỏi bằng `CGSCopyManagedDisplaySpaces` (lệnh nội bộ, lấy qua `dlsym`; không có thì dock dùng `.fullScreenNone`). `cover`: cửa sổ lớp thường phủ kín cả màn hình và thanh menu đã ẩn. Phải đủ cả hai điều kiện, vì có app đặt sẵn một tấm trong suốt phủ màn hình.
+
+## Hạn mức AI
+
+`Sources/Quota.swift`. Codex: `codex app-server`, gọi `account/rateLimits/read`. Claude: `claude -p /usage --output-format json`, đọc các dòng "Current session" và "Current week"; đây là chữ cho người đọc nên có thể đổi theo bản Claude Code. Không đọc file đăng nhập hay Keychain. Hỏi mười phút một lần khi thẻ ở trên dock. `BEN_QUOTA=1` dùng số mẫu.

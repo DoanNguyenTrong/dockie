@@ -38,13 +38,19 @@ On the first launch after upgrading, Dockie copies your previous switcher appear
 
 Dockie appears in Command+Tab while its Settings or Welcome window is open, even if **App Switcher** is off. When both windows are closed, Dockie leaves the switcher and stays available in the menu bar.
 
+## Full-screen apps and AI usage
+
+Dockie hides in full-screen spaces. Hold the pointer at the bottom edge to bring the dock back. During full-screen playback that covers the screen, Dockie also suppresses notification bounces.
+
+Add **AI Usage** in **Settings → Widgets** to check usage and reset times through installed, signed-in Claude Code and Codex tools. Dockie processes their usage responses locally. The tools contact their own services.
+
 ## Updates
 
-Go to **Settings → General → Updates** to turn automatic updates on or off or choose **Check Now**. Dockie checks public, stable [GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases). No stable Dockie release has been published yet. You can build from source using the steps above.
+Go to **Settings → General → Updates** to choose whether Dockie asks first, installs automatically, or skips checks. You can always use **Check Now**. Dockie checks public, stable [GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases). No stable Dockie release has been published yet. You can build from source using the steps above.
 
 Before installing a newer version, Dockie checks the signing identity, bundle identifier and version. If the running copy cannot install updates, Dockie offers a link to the release for manual installation. Installation restarts Dockie. Finish any recording or transcription, then copy and clear any text-only result first.
 
-To prepare a release, run `./build.sh` followed by `./tools/package-update.sh`. Packaging requires a certificate-signed `build/Dockie.app`. Set `SIGN_ID` when building to select the signing identity. The script creates and verifies `build/Dockie-<version>.zip`. Publishing is a separate manual step. Pair a tag such as `v1.2` with `Dockie-1.2.zip`. Three-part versions such as `v1.2.1` pair with `Dockie-1.2.1.zip`.
+To prepare a release, run `./build.sh` followed by `./tools/package-update.sh`. Packaging requires a certificate-signed `build/Dockie.app`. Set `SIGN_ID` when building to select the signing identity. The script creates and verifies `build/Dockie-<version>.zip`. Publishing is a separate manual step. Pair a tag such as `v1.3` with `Dockie-1.3.zip`. Three-part versions such as `v1.3.1` pair with `Dockie-1.3.1.zip`.
 
 ## Transcribe audio
 

@@ -52,17 +52,13 @@ import SwiftUI
         let first = render(.tau, entries: entries)
         let later = render(.tau, entries: entries, time: 1.25)
         let skyline = CGRect(x: 4, y: 4, width: first.pixelsWide - 8, height: 64)
-        let movement = sampleCount(in: skyline) { x, y in
-            first.colorAt(x: x, y: y) != later.colorAt(x: x, y: y)
-        }
+        let movement = different(first, later, in: skyline)
         precondition(movement > 50, "The train scene did not animate")
 
         let moved = render(.tau, entries: entries, selected: 3)
         for i in [1, 3] {
             let tile = entries[i].frame.offsetBy(dx: 4, dy: 68)
-            let changed = sampleCount(in: tile) { x, y in
-                first.colorAt(x: x, y: y) != moved.colorAt(x: x, y: y)
-            }
+            let changed = different(first, moved, in: tile)
             precondition(changed > 50, "Selection did not update at icon \(i)")
         }
         _ = render(.hanoi, entries: [entries[0]], selected: 0)
@@ -74,11 +70,20 @@ import SwiftUI
         print("Passed animation, selection, single-app and compact layout tests.")
     }
 
-    private static func checkAppearance(_ entries: [SwitcherEntry], compact: [SwitcherEntry], saveTo folder: URL?) throws {
-        func different(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep, in rect: CGRect? = nil) -> Int {
-            let whole = CGRect(x: 0, y: 0, width: a.pixelsWide, height: a.pixelsHigh)
-            return sampleCount(in: rect ?? whole) { x, y in a.colorAt(x: x, y: y) != b.colorAt(x: x, y: y) }
+    private static func different(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep, in rect: CGRect? = nil) -> Int {
+        let whole = CGRect(x: 0, y: 0, width: a.pixelsWide, height: a.pixelsHigh)
+        return sampleCount(in: rect ?? whole) { x, y in
+            let lhs = a.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!
+            let rhs = b.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!
+            // After rendering all themes, antialiasing at the river's edge can
+            // differ by a single 8-bit step even with a fixed animation time.
+            let delta = max(abs(lhs.redComponent - rhs.redComponent), abs(lhs.greenComponent - rhs.greenComponent),
+                            abs(lhs.blueComponent - rhs.blueComponent), abs(lhs.alphaComponent - rhs.alphaComponent))
+            return (delta * 255).rounded() > 1
         }
+    }
+
+    private static func checkAppearance(_ entries: [SwitcherEntry], compact: [SwitcherEntry], saveTo folder: URL?) throws {
         func bright(_ image: NSBitmapImageRep, in rect: CGRect) -> Int {
             sampleCount(in: rect) { x, y in
                 image.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!.blueComponent > 0.55

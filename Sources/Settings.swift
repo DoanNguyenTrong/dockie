@@ -248,6 +248,9 @@ private struct DockBehaviorSections: View {
                 ReplaceToggle()
                 Picker(selection: $s.config.hideMode) { ForEach(HideMode.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text(tr("Ẩn hiện", "Visibility")); Text(s.config.hideMode.detail) }
                 if s.config.hideMode == .always { RoomRow() }
+                Picker(tr("Độ mượt của cảnh", "Dock animation rate"), selection: $s.config.smooth) {
+                    ForEach(Smooth.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
                 Toggle(tr("Hiện trên mọi màn hình", "Show on all displays"), isOn: $s.config.allScreens)
                 Toggle(tr("Hiện ứng dụng đang mở chưa ghim", "Show unpinned running apps"), isOn: $s.config.showOtherRunning)
             }
@@ -291,7 +294,7 @@ struct WorkspaceTab: View {
             Section(tr("Ứng dụng", "Apps")) {
                 List { ForEach(s.ws.apps, id: \.self) { p in
                     HStack { Image(nsImage: Apps.shared.icon(p)).resizable().frame(width: 24, height: 24); Text(Apps.shared.name(p)); Spacer(); Button { s.ws.apps.removeAll { $0 == p } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel(tr("Bỏ \(Apps.shared.name(p))", "Remove \(Apps.shared.name(p))")) }
-                }.onMove { s.ws.apps.move(fromOffsets: $0, toOffset: $1) } }
+                }.onMove { s.ws.apps.move(fromOffsets: $0, toOffset: $1) } }.rows(s.ws.apps.count)
                 HStack {
                     Button(tr("Thêm ứng dụng…", "Add Apps…")) { pick(apps: true) }
                     Button(tr("Lấy từ Dock macOS", "Import from macOS Dock")) { let d = Store.systemDock().apps; s.ws.apps += d.filter { !s.ws.apps.contains($0) } }
@@ -330,6 +333,7 @@ struct GeneralTab: View {
                 LabeledContent(tr("Thời tiết", "Weather"), value: tr("Gửi toạ độ thành phố tới Open-Meteo", "Sends city coordinates to Open-Meteo"))
                 LabeledContent(tr("Lời bài hát", "Lyrics"), value: tr("Gửi tên bài và ca sĩ tới LRCLIB khi bạn mở lời", "Sends title and artist to LRCLIB when you open lyrics"))
                 LabeledContent(tr("Cập nhật", "Updates"), value: tr("Hỏi GitHub xem có bản mới không", "Checks GitHub for updates"))
+                LabeledContent(WidgetKind.quota.title, value: tr("Hỏi Claude Code và Codex khi bạn thêm tiện ích", "Checks limits through Claude Code and Codex when the widget is added"))
                 LabeledContent(tr("Bài trên trình duyệt", "Browser media"), value: tr("Hỏi YouTube, SoundCloud tên kênh và ảnh bìa", "Fetches channel names and artwork from YouTube and SoundCloud"))
                 LabeledContent(tr("Bìa đĩa Spotify", "Spotify artwork"), value: tr("Tải từ máy chủ ảnh của Spotify", "Downloads artwork from Spotify"))
             }

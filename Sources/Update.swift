@@ -1,16 +1,16 @@
 import AppKit
 import Security
-import ServiceManagement
 import SwiftUI
 
 /// Tìm bản mới trên GitHub, tải về, đối chiếu chữ ký rồi thay app.
 /// Chỉ nhận bản ký bằng đúng khoá của bản đang chạy, nên tệp bị tráo trên đường tải hay trên GitHub đều bị từ chối.
 @Observable final class Updater {
     static let shared = Updater()
-    struct Release: Equatable { let version: String; let zip: URL; let page: URL }
+    struct Release: Equatable { let version: String; let zip: URL; let page: URL; let body: String }
     enum Step: Equatable { case idle, checking, empty, latest, found, loading, ready, failed(String) }
     private(set) var step = Step.idle
     private(set) var release: Release?
+    private(set) var notes: [NoteLine] = []
     @ObservationIgnored private var fresh: URL?
     @ObservationIgnored private var checked = Date.distantPast
 
@@ -41,6 +41,7 @@ import SwiftUI
     private struct GitHubRelease: Decodable {
         struct Asset: Decodable { let name, browser_download_url: String }
         let tag_name: String
+        let body: String?
         let draft, prerelease: Bool
         let assets: [Asset]
 
@@ -53,7 +54,7 @@ import SwiftUI
             for name in ["Dockie.zip", "Dockie-\(version).zip", "Dockie-v\(version).zip"] {
                 let zip = downloads.appendingPathComponent(name)
                 if assets.contains(where: { $0.name == name && $0.browser_download_url == zip.absoluteString }) {
-                    return Release(version: version, zip: zip, page: page)
+                    return Release(version: version, zip: zip, page: page, body: body ?? "")
                 }
             }
             return nil
@@ -73,12 +74,46 @@ import SwiftUI
 
     // MARK: Tìm và tải
 
-    /// Gọi mỗi phút: sáu giờ hỏi GitHub một lần, có bản mới thì tải, máy rảnh thì cài.
+    /// Sáu giờ kiểm tra một lần. Khi đã có bản mới thì hỏi hoặc đợi máy rảnh.
     func tick() {
-        guard Store.shared.config.autoUpdate else { return }
-        if Date().timeIntervalSince(checked) > 6 * 3600, step != .loading, step != .ready { Task { @MainActor in await check(); if step == .found, canInstall { await load() } } }
-        else if step == .ready, quiet { install() }
+        guard Store.shared.config.autoUpdate, AskWindow.shared.window == nil,
+              step != .loading, step != .checking else { return }
+        Task { @MainActor in
+            if Date().timeIntervalSince(checked) > 6 * 3600, step != .ready { await check() }
+            guard let release, step == .found || step == .ready,
+                  Store.shared.config.autoUpdate, !AskWindow.postponed(release.version, Store.shared.config) else { return }
+            if step == .found, canInstall { await load() }
+            let config = Store.shared.config
+            guard config.autoUpdate, AskWindow.shared.window == nil else { return }
+            if AskWindow.due(release.version, config) {
+                if !occupied { AskWindow.shared.show(front: false) }
+            } else if !config.askUpdate, step == .ready, quiet {
+                install()
+            }
+        }
     }
+
+    /// Khi người dùng bấm kiểm tra thì vẫn hiện bản đã hẹn xem sau.
+    @MainActor func look() async {
+        await check()
+        if step == .found || step == .ready { AskWindow.shared.show(front: true) }
+    }
+
+    @MainActor func now() async {
+        guard installBlockedReason == nil else { return }
+        if case .failed = step, release != nil { step = .found }
+        await load()
+        guard AskWindow.shared.window != nil else { shelve(); return }
+        install()
+    }
+
+    func shelve() {
+        guard step == .ready else { return }
+        if let fresh { try? FileManager.default.removeItem(at: fresh.deletingLastPathComponent()) }
+        fresh = nil
+        step = .found
+    }
+
     /// Kiểm tra lại ngay trước khi cài, kể cả khi bắt đầu ghi trong lúc tải.
     var installBlockedReason: String? {
         let voice = Voice.shared, capture = Capture.shared, queue = Transcripts.shared
@@ -93,16 +128,20 @@ import SwiftUI
         return nil
     }
 
+    private var occupied: Bool {
+        installBlockedReason != nil || Popup.shared.isOpen || AppDelegate.shared.docks.contains { $0.full != .no }
+    }
+
     private var quiet: Bool {
-        installBlockedReason == nil && Transcripts.shared.unsaved.isEmpty && Transcripts.shared.drafts.isEmpty
-            && !Focus.shared.active && !Popup.shared.isOpen
+        !occupied && Transcripts.shared.unsaved.isEmpty && Transcripts.shared.drafts.isEmpty
+            && !Focus.shared.active
             && !NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
             && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > 120
     }
 
     @MainActor func check() async {
         guard step != .checking, step != .loading, step != .ready else { return }
-        step = .checking; release = nil; checked = Date()
+        step = .checking; release = nil; notes = []; checked = Date()
         var request = URLRequest(url: Self.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("Dockie", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -117,6 +156,7 @@ import SwiftUI
 
     func readReleases(_ data: Data, response: URLResponse) {
         release = nil
+        notes = []
         guard let http = response as? HTTPURLResponse, http.url == Self.feed else {
             step = .failed(tr("Không xác minh được nguồn cập nhật của Dockie.",
                               "Couldn’t verify Dockie’s update source."))
@@ -132,12 +172,15 @@ import SwiftUI
                               "Couldn’t read Dockie’s release list."))
             return
         }
-        let valid = list.compactMap(\.dockie)
-        guard let latest = valid.max(by: { Self.newer($1.version, than: $0.version) }) else {
+        let valid = list.compactMap(\.dockie).sorted { Self.newer($0.version, than: $1.version) }
+        guard let latest = valid.first else {
             step = .empty
             return
         }
         guard Self.newer(latest.version, than: Self.current) else { step = .latest; return }
+        // Dùng cùng danh sách đã lọc cho ghi chú của tất cả các bản đã bỏ qua.
+        let history = valid.prefix { Self.newer($0.version, than: Self.current) }
+        notes = NoteLine.read(history.map { ($0.version, $0.body) })
         release = latest
         step = .found
     }
@@ -216,25 +259,19 @@ struct UpdateSection: View {
             LabeledContent(tr("Nguồn cập nhật", "Update source")) {
                 Link("GitHub · \(Updater.repository)", destination: Updater.releases)
             }
-            Toggle(isOn: $s.config.autoUpdate) {
-                Text(tr("Tự động cập nhật", "Automatic updates"))
-                Text(u.canInstall
-                     ? tr("Tải bản mới đã ký của Dockie và cài khi máy rảnh. Dockie sẽ khởi động lại.",
-                          "Download signed Dockie releases and install when your Mac is idle. Dockie will restart.")
-                     : tr("Báo khi có bản mới của Dockie để bạn tải về và tự cài.",
-                          "Notify me when a new Dockie release is available for manual installation."))
+            Picker(selection: $s.config.updates) {
+                ForEach(UpdateMode.allCases, id: \.self) { Text($0.title).tag($0) }
+            } label: {
+                Text(tr("Khi có bản mới", "When an update is available"))
+                Text(u.canInstall || s.config.updates == .off ? s.config.updates.detail :
+                     tr("Bản này cần tải về và cài đặt thủ công.", "This build requires manual installation."))
             }
             LabeledContent {
                 switch u.step {
                 case .checking, .loading: ProgressView().controlSize(.small)
-                case .found where u.canInstall:
-                    Button(tr("Tải và cài", "Download and Install")) { Task { await u.load(); u.install() } }
-                        .disabled(u.installBlockedReason != nil)
-                case .found: Button(tr("Mở trang tải", "Open Downloads")) { u.release.map { _ = NSWorkspace.shared.open($0.page) } }
-                case .ready:
-                    Button(tr("Cài ngay", "Install Now")) { u.install() }
-                        .disabled(u.installBlockedReason != nil)
-                default: Button(tr("Kiểm tra ngay", "Check Now")) { Task { await u.check() } }
+                case .found, .ready:
+                    Button(tr("Xem bản mới", "Review Update")) { AskWindow.shared.show(front: true) }
+                default: Button(tr("Kiểm tra ngay", "Check Now")) { Task { await u.look() } }
                 }
             } label: { Text(tr("Phiên bản \(Updater.current)", "Version \(Updater.current)")); if let t = note { Text(t) } }
         }
@@ -259,12 +296,12 @@ struct LoginToggle: View {
     @State private var st = SystemDock.loginStatus
     @State private var failed = false
     var body: some View {
-        Toggle(isOn: Binding(get: { st == .enabled || st == .requiresApproval }, set: { failed = !SystemDock.setLogin($0); st = SystemDock.loginStatus })) {
+        Toggle(isOn: Binding(get: { st != .off }, set: { failed = !SystemDock.setLogin($0); st = SystemDock.loginStatus })) {
             Text(tr("Mở Dockie cùng máy", "Open Dockie at login")); Text(tr("Dockie tự mở mỗi khi bạn đăng nhập vào máy.", "Start Dockie whenever you sign in to your Mac."))
         }
         .onChange(of: Store.shared.config.replaceDock) { _, _ in st = SystemDock.loginStatus }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in st = SystemDock.loginStatus }
-        if st == .requiresApproval || failed {
+        if st == .waiting || failed {
             HStack { Text(failed ? tr("macOS chưa nhận. Bạn thêm Dockie trong mục Login Items giúp.", "Add Dockie manually in Login Items.") : tr("macOS đang chờ bạn cho phép trong mục Login Items.", "Allow Dockie to open in Login Items.")).font(.callout).foregroundStyle(.secondary); Spacer(); Button(tr("Mở Login Items", "Open Login Items")) { SystemDock.openLoginItems() } }
         }
     }
