@@ -169,8 +169,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     /// Đang quay hay ghi âm mà thoát thì chốt tệp xong mới thoát.
     func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
-        guard Capture.shared.on || Voice.shared.on else { return .terminateNow }
-        Voice.shared.stop { if Capture.shared.on { Capture.shared.stop { NSApp.reply(toApplicationShouldTerminate: true) } } else { NSApp.reply(toApplicationShouldTerminate: true) } }
+        let voice = Voice.shared
+        guard Capture.shared.on || voice.on || voice.starting || Transcripts.shared.isBusy else { return .terminateNow }
+        Task { @MainActor in
+            // A mix can still be finalizing after the red recording indicator turns off.
+            while voice.starting { try? await Task.sleep(for: .milliseconds(100)) }
+            if voice.on { await withCheckedContinuation { result in voice.stop { result.resume() } } }
+            if Capture.shared.on { await withCheckedContinuation { result in Capture.shared.stop { result.resume() } } }
+            while Transcripts.shared.isBusy { try? await Task.sleep(for: .milliseconds(100)) }
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
         return .terminateLater
     }
     func recordingChanged() {

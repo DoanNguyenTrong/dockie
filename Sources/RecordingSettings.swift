@@ -151,6 +151,7 @@ private struct TranscriptDetail: View {
     @State private var text = ""
     @State private var copied = false
     @State private var readFailed = false
+    @State private var refresh = 0
 
     var body: some View {
         let busy = transcripts.contains(request)
@@ -178,7 +179,9 @@ private struct TranscriptDetail: View {
                     if unsaved == nil {
                         Button(tr("Mở .txt", "Open .txt")) { NSWorkspace.shared.open(request.output) }
                     }
-                } else if !readFailed {
+                } else if readFailed {
+                    Button(tr("Hiện tệp", "Reveal File")) { NSWorkspace.shared.activateFileViewerSelecting([request.output]) }
+                } else {
                     Button(transcripts.failures[request] == nil ? tr("Chuyển thành văn bản", "Transcribe") : tr("Thử lại", "Retry")) {
                         transcripts.enqueue(request)
                     }.buttonStyle(.borderedProminent)
@@ -194,8 +197,13 @@ private struct TranscriptDetail: View {
             if !text.isEmpty {
                 Text(text).textSelection(.enabled).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
-        }.task(id: busy) {
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh += 1 }
+        .task(id: busy ? -1 : refresh) {
             guard !busy else { return }
+            text = ""
+            readFailed = false
+            copied = false
             if let unsaved { text = unsaved; return }
             guard FileManager.default.fileExists(atPath: request.output.path) else { return }
             let saved = await Task.detached { [request] in try? String(contentsOf: request.output, encoding: .utf8) }.value

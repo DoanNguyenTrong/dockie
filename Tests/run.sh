@@ -17,4 +17,4 @@ xcrun swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -target arm64-apple-ma
   -swift-version 5 -Onone -j8 -parse-as-library -D DOCKIE_TEST -module-name Dockie \
   -import-objc-header build/tinyasr/include/tinyasr.h build/tinyasr/libtinyasr.a \
   Sources/*.swift "$testFile" -o "$app/MacOS/DockieTests"
-BEN_HOME="$tmp/home" "$app/MacOS/DockieTests" "$@"
+BEN_HOME="$tmp/home" BEN_DOCK_DOMAIN="app.dockie.tests.$(uuidgen)" BEN_MOUSE=none "$app/MacOS/DockieTests" "$@"

@@ -17,12 +17,13 @@ enum Media {
         let name = "\(prefix) \(f.string(from: Date()))"
         var u = dir.appendingPathComponent("\(name).\(ext)"), i = 2
         while FileManager.default.fileExists(atPath: u.path) { u = dir.appendingPathComponent("\(name) (\(i)).\(ext)"); i += 1 }
-        return u
+        // Directory enumeration resolves symlinks, so keep the same identity for just-saved files.
+        return dir.resolvingSymlinksInPath().appendingPathComponent(u.lastPathComponent)
     }
     static func recent(_ dir: URL, _ n: Int, matching: (URL) -> Bool = { _ in true }) -> [URL] {
-        let l = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.creationDateKey], options: .skipsHiddenFiles)) ?? []
+        let l = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.creationDateKey, .isRegularFileKey], options: .skipsHiddenFiles)) ?? []
         func date(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast }
-        return Array(l.filter(matching).map { ($0, date($0)) }.sorted { $0.1 > $1.1 }.prefix(n).map(\.0))
+        return Array(l.map(\.standardizedFileURL).filter(matching).map { ($0, date($0)) }.sorted { $0.1 > $1.1 }.prefix(n).map(\.0))
     }
 }
 
@@ -48,7 +49,8 @@ enum Media {
 
     func reload() {
         files = Media.recent(Media.voices, .max) {
-            ["m4a", "mov"].contains($0.pathExtension.lowercased()) && $0 != file
+            ["m4a", "mov"].contains($0.pathExtension.lowercased()) && $0 != file &&
+                (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
         }
     }
     func toggle() { on ? stop() : start() }
@@ -141,11 +143,7 @@ enum Media {
     func remove(_ u: URL) {
         if playing == u { play(nil) }
         Transcripts.shared.remove(u)
-        let siblings = (try? FileManager.default.contentsOfDirectory(at: u.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
-        let transcripts = siblings.filter {
-            $0.lastPathComponent.hasPrefix(u.lastPathComponent + ".dockie-") && $0.pathExtension == "txt"
-        }
-        NSWorkspace.shared.recycle([u] + transcripts) { _, _ in DispatchQueue.main.async { self.reload() } }
+        NSWorkspace.shared.recycle([u] + TranscriptRequest.savedFiles(for: u)) { _, _ in DispatchQueue.main.async { self.reload() } }
     }
 }
 

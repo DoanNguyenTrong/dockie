@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Observation
 
@@ -44,6 +45,31 @@ struct TranscriptRequest: Hashable, Sendable {
     let model: SpeechModel
 
     var output: URL { audio.appendingPathExtension("dockie-" + model.identifier + ".txt") }
+
+    // Only recycle sidecars we created. A matching filename alone does not imply ownership.
+    private static let marker = "app.dockie.transcript"
+
+    func save(_ text: String) throws {
+        let fm = FileManager.default
+        let temp = output.deletingLastPathComponent().appendingPathComponent(".dockie-" + UUID().uuidString)
+        try Data(text.utf8).write(to: temp, options: .atomic)
+        defer { try? fm.removeItem(at: temp) }
+        var flag: UInt8 = 1
+        _ = setxattr(temp.path, Self.marker, &flag, 1, 0, XATTR_NOFOLLOW)
+        // Moving within the same directory publishes a complete file and refuses to clobber an existing one.
+        try fm.moveItem(at: temp, to: output)
+    }
+
+    static func savedFiles(for audio: URL) -> [URL] {
+        let siblings = try? FileManager.default.contentsOfDirectory(at: audio.deletingLastPathComponent(),
+                                                                    includingPropertiesForKeys: [.isRegularFileKey])
+        return (siblings ?? []).filter { url in
+            guard url.lastPathComponent.hasPrefix(audio.lastPathComponent + ".dockie-"), url.pathExtension == "txt",
+                  (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return false }
+            var flag: UInt8 = 0
+            return getxattr(url.path, marker, &flag, 1, 0, XATTR_NOFOLLOW) == 1 && flag == 1
+        }.map(\.standardizedFileURL)
+    }
 }
 
 enum TranscriptionFailure {
@@ -123,7 +149,7 @@ enum TranscriptionFailure {
                 guard FileManager.default.fileExists(atPath: request.audio.path) else { return }
                 do {
                     // Preserve existing user edits and transcripts from other models.
-                    try Data(text.utf8).write(to: request.output, options: .withoutOverwriting)
+                    try request.save(text)
                     unsaved[request] = nil
                 } catch {
                     // The recording may be read-only. Still let the user copy the result.
