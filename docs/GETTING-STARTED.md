@@ -25,6 +25,8 @@ Choose **English** in the welcome window or in **Cài đặt → Chung → Ngôn
 
 Open **Settings → Appearance**. **Dock** starts on and **Quick Access** starts off. Turning off the dock restores the macOS Dock if Dockie was replacing it. Turning the dock back on reapplies your replacement preference.
 
+Choose a theme in **Appearance** to style both the dock and Quick Access. The switcher keeps the theme even when the dock is off. Animated themes show a still scene above the window list.
+
 Enable **Quick Access** and allow Dockie in **System Settings → Privacy & Security → Accessibility**. Dockie checks again when permission changes. The switcher lists individual windows, including minimized windows and multiple windows of the same app.
 
 | Shortcut | Action |
@@ -58,4 +60,6 @@ Tests/AppleSpeech.sh
 Tests/QuickAccess.sh
 ```
 
-The integration test needs a logged-in graphical session. To exercise real window activation and restoration from a terminal with Accessibility access, use `Tests/QuickAccess.sh --windows`. Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.
+The integration and Quick Access tests need a logged-in graphical session. Run `Tests/QuickAccess.sh --render` to save previews of every theme in `build/quick-access/`. To exercise real window activation and restoration from a terminal with Accessibility access, use `Tests/QuickAccess.sh --windows`.
+
+Speech tests use macOS voices. The Apple test skips recognition if no English model is installed and never initiates a download.
