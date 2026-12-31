@@ -28,7 +28,7 @@ final class Room {
         guard mode == .full else { return 8 }
         return max((skyline[theme.id] ?? (theme.scene ? 60 : 0)) * k, pets) + 8
     }
-    private var on: Bool { let c = Store.shared.config; return c.hideMode == .always && c.room != .none }
+    private var on: Bool { let c = Store.shared.config; return c.dockEnabled && c.hideMode == .always && c.room != .none }
 
     func tick(_ docks: [DockController]) {
         guard on || !fits.isEmpty, !working, NSEvent.pressedMouseButtons == 0 || only != nil, !docks.contains(where: \.overview), AXIsProcessTrusted(), let main = NSScreen.screens.first else { return }
@@ -38,15 +38,18 @@ final class Room {
         let areas = docks.map { d -> (screen: CGRect, floor: Double, limit: Double) in let f = d.screen.frame
             return (CGRect(x: f.minX, y: flip - f.maxY, width: f.width, height: f.height), flip - d.panel.frame.minY, flip - d.dockRect.maxY - Self.gap(s.config.room, s.theme, d.state.k, pets: d.state.primary ? tall : 0)) }
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        var now: [CGWindowID: CGRect] = [:], jobs: [(id: CGWindowID, pid: pid_t, from: CGRect, bottom: Double)] = []
+        var now: [CGWindowID: CGRect] = [:], jobs: [(id: CGWindowID, pid: pid_t, from: CGRect, bottom: Double, reserve: Bool)] = []
         for w in list {
             guard (w[kCGWindowLayer as String] as? Int) == 0, let id = w[kCGWindowNumber as String] as? CGWindowID, let pid = w[kCGWindowOwnerPID as String] as? Int32, pid != getpid(), only == nil || only == pid,
-                  let b = w[kCGWindowBounds as String] as? NSDictionary, let f = CGRect(dictionaryRepresentation: b), f.width > 200, f.height > 200,
-                  let a = areas.first(where: { $0.screen.contains(CGPoint(x: f.midX, y: f.midY)) }) else { continue }
+                  let b = w[kCGWindowBounds as String] as? NSDictionary, let f = CGRect(dictionaryRepresentation: b), f.width > 200, f.height > 200 else { continue }
+            let a = areas.first { $0.screen.contains(CGPoint(x: f.midX, y: f.midY)) }
+            // A display without a dock may still have windows that need restoring.
+            guard a != nil || fits[id] != nil else { continue }
+            let reserve = on && a != nil
             now[id] = f
-            guard let bottom = Self.target(f, floor: a.floor, limit: a.limit, on: on, fitted: fits[id].map { ($0.bottom, $0.original) }) else { tries[id] = nil; if let q = fits[id], abs(q.bottom - f.maxY) > 3 { fits[id] = nil }; continue }
+            guard let bottom = Self.target(f, floor: a?.floor ?? 0, limit: a?.limit ?? 0, on: reserve, fitted: fits[id].map { ($0.bottom, $0.original) }) else { tries[id] = nil; if let q = fits[id], abs(q.bottom - f.maxY) > 3 { fits[id] = nil }; continue }
             // Đang kéo hay đang chạy hiệu ứng phóng to thì đợi cửa sổ đứng yên. Thử hai lần không được thì thôi.
-            if seen[id] == f, tries[id, default: 0] < 2 { jobs.append((id, pid, f, bottom)) }
+            if seen[id] == f, tries[id, default: 0] < 2 { jobs.append((id, pid, f, bottom, reserve)) }
         }
         // Đã đổi chế độ mà cửa sổ không chịu trả lại thì thôi; cửa sổ đã đóng thì quên đi.
         seen = now; if !on { fits = fits.filter { tries[$0.key, default: 0] < 2 } }
@@ -57,7 +60,7 @@ final class Room {
         queue.async {
             let done = jobs.filter { Self.resize($0.pid, $0.from, $0.bottom) }
             DispatchQueue.main.async { self.working = false
-                for j in done { if self.on { self.fits[j.id] = Fit(bottom: j.bottom, original: self.fits[j.id]?.original ?? j.from.maxY) } else { self.fits[j.id] = nil }; self.tries[j.id] = nil } }
+                for j in done { if j.reserve { self.fits[j.id] = Fit(bottom: j.bottom, original: self.fits[j.id]?.original ?? j.from.maxY) } else { self.fits[j.id] = nil }; self.tries[j.id] = nil } }
         }
     }
 

@@ -61,6 +61,9 @@ struct LookTab: View {
     @Bindable var s = Store.shared
     var body: some View {
         Form {
+            Section {
+                Toggle("Dock", isOn: $s.config.dockEnabled)
+            }
             if s.config.theme == .ben { Section { Toggle(isOn: $s.config.showBoat) { Text("Thuyền trên mặt nước"); Text("Trôi từ trái sang phải trong một ngày. Khi hẹn giờ tập trung, thuyền đi theo phiên.") } } }
             Section {
                 LabeledContent("Cỡ biểu tượng") { HStack { Slider(value: $s.config.iconSize, in: 32...72); Text("\(Int(s.config.iconSize)) pt").monospacedDigit().frame(width: 48, alignment: .trailing) } }
@@ -79,7 +82,7 @@ struct ReplaceToggle: View {
     var body: some View {
         Toggle(isOn: Binding(get: { s.config.replaceDock }, set: { AppDelegate.shared.setReplace($0) })) {
             Text("Thay Dock của macOS"); Text("Dock cũ ẩn đi và Dockie mở cùng máy. Tắt mục này hoặc thoát Dockie thì Dock cũ trở lại như trước.")
-        }.fixedSize(horizontal: false, vertical: true)
+        }.fixedSize(horizontal: false, vertical: true).disabled(!s.config.dockEnabled)
     }
 }
 
@@ -110,7 +113,7 @@ struct DockTab: View {
                 Toggle(isOn: Binding(get: { s.config.badges }, set: { v in
                     s.config.badges = v
                     if v && !AXIsProcessTrusted() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
-                    Apps.shared.setBadges(v)
+                    Apps.shared.setBadges(s.config.dockEnabled && v)
                 })) { Text("Số thông báo và danh sách cửa sổ"); Text("Cần quyền Trợ năng. Số lấy từ Dock macOS, danh sách cửa sổ nằm trong trình đơn chuột phải.") }
                 if s.config.badges { TimelineView(.periodic(from: .now, by: 2)) { _ in
                     if !AXIsProcessTrusted() { HStack { Text("macOS chưa cho phép. Nếu Dockie đã có trong danh sách, xoá bằng nút trừ rồi thêm lại.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở phần Trợ năng") { openPrivacy("Accessibility") } } }

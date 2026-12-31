@@ -73,7 +73,10 @@ struct Config: Codable {
     var showOtherRunning = true
     var badges = false
     var ring = true            // nhảy khi có thông báo mới
+    var dockEnabled = true
+    var quickAccessEnabled = false
     var replaceDock = false
+    var shouldHideSystemDock: Bool { dockEnabled && replaceDock }
     var autoUpdate = true
     var welcomed = false
     var workspaces: [Workspace] = []

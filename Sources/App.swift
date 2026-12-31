@@ -49,13 +49,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         signal(SIGTERM, SIG_IGN)
         term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main); term?.setEventHandler { RunLoop.main.perform { NSApp.terminate(nil) } /* ngoài hàng đợi chính, để còn chờ được video chốt tệp */ }; term?.resume()
         let store = Store.shared
-        if store.config.replaceDock { SystemDock.hide() } else { SystemDock.restore() }
+        if store.config.shouldHideSystemDock { SystemDock.hide() } else { SystemDock.restore() }
         buildDocks(); buildMenuBar()
         var lastKey = key(), lastScreens = store.config.allScreens, lastWs = store.ws, lastLook = "\(store.config.theme) \(store.config.iconSize)"
+        var lastDock = store.config.dockEnabled
         store.onChange = { [weak self] in
             DispatchQueue.main.async {
                 guard let self else { return }
-                if store.config.allScreens != lastScreens { lastScreens = store.config.allScreens; self.buildDocks() }
+                let enabled = store.config.dockEnabled
+                if enabled != lastDock || store.config.allScreens != lastScreens {
+                    if enabled != lastDock {
+                        lastDock = enabled
+                        if store.config.shouldHideSystemDock { SystemDock.hide() } else { SystemDock.restore() }
+                        Apps.shared.setBadges(enabled && store.config.badges)
+                    }
+                    lastScreens = store.config.allScreens
+                    self.buildDocks()
+                    self.refreshWidgets()
+                }
                 let look = "\(store.config.theme) \(store.config.iconSize)"; if look != lastLook { lastLook = look; self.purgeSoon() }
                 let k = self.key(); if k != lastKey { lastKey = k
                     let w = store.ws, same = w.id == lastWs.id && (w.widgets != lastWs.widgets || w.spans != lastWs.spans); lastWs = w
@@ -87,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         every(0.7) { [weak self] in guard let self else { return }; self.docks.forEach { $0.settle(); $0.checkCover(); $0.checkPointer() }; if ProcessInfo.processInfo.environment["BEN_SELFTEST"] == nil { Room.shared.tick(self.docks) } }
         every(3) {
             // Dock macOS bị trả lại ngoài ý muốn thì ẩn lại.
-            if store.config.replaceDock, !SystemDock.isHidden, Date().timeIntervalSince(healed) > 30 { healed = Date(); SystemDock.hide() }
+            if store.config.shouldHideSystemDock, !SystemDock.isHidden, Date().timeIntervalSince(healed) > 30 { healed = Date(); SystemDock.hide() }
             SystemDock.findBar()
         }
         every(0.2) { [weak self] in guard self?.fakeMouse == false else { return }; let o = SystemDock.barShowing; self?.docks.forEach { if $0.overview != o { $0.overview = o } } }
@@ -95,9 +106,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["BEN_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["BEN_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
         every(0.8) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
         every(60) { Updater.shared.tick() }; DispatchQueue.main.asyncAfter(deadline: .now() + 20) { Updater.shared.tick() }
-        every(30) { [weak self] in self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
-        refreshWidgets(); Trash.shared.tick(); _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
-        Apps.shared.setBadges(store.config.badges)
+        every(30) { [weak self] in guard self?.docks.isEmpty == false else { return }; self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
+        refreshWidgets(); if store.config.dockEnabled { Trash.shared.tick() }; _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
+        Apps.shared.setBadges(store.config.dockEnabled && store.config.badges)
         Focus.shared.onFinish = { [weak self] in
             guard let c = self?.docks.first, let s = c.slot(id: "w:focus") else { return }
             Popup.shared.show(.widget(.focus), c, s); c.splash(s.id)
@@ -140,9 +151,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if k == .leftMouseUp { print("đã bấm, key:", w.isKeyWindow, "bảng còn:", w.isVisible); fflush(stdout) } } }
         } }
         if let t = env["BEN_MEDIA"], t.contains("http") { Music.shared.demo(t) }
-        if env["BEN_LOG"] == "menu" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { for r in Apps.shared.running { let t = CACurrentMediaTime(), m = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)); let n = Apps.shared.windows(r.pid).count   // không in tên cửa sổ
+        if env["BEN_LOG"] == "menu" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { guard !self.docks.isEmpty else { return }; for r in Apps.shared.running { let t = CACurrentMediaTime(), m = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)); let n = Apps.shared.windows(r.pid).count   // không in tên cửa sổ
             print("MENU", Apps.shared.name(r.path), String(format: "%.0f ms", (CACurrentMediaTime() - t) * 1000), "|", m.items.dropFirst(min(12, n)).map { $0.isSeparatorItem ? "—" : $0.title + ($0.submenu != nil ? " ▸" : "") + ($0.isEnabled ? "" : " (tắt)") }.joined(separator: " · "), "|", (m.items.first { $0.title == "Tất cả lệnh" }?.submenu?.items.map(\.title) ?? []).joined(separator: ",")) }; fflush(stdout) } }
-        if let t = env["BEN_PRESS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if let r = Apps.shared.running.first(where: { $0.path.hasSuffix(t) }), let i = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)).items.first(where: { $0.title.hasPrefix("New ") }) { print("BAM", i.title); fflush(stdout); _ = i.target?.perform(i.action, with: i) } } }
+        if let t = env["BEN_PRESS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if !self.docks.isEmpty, let r = Apps.shared.running.first(where: { $0.path.hasSuffix(t) }), let i = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)).items.first(where: { $0.title.hasPrefix("New ") }) { print("BAM", i.title); fflush(stdout); _ = i.target?.perform(i.action, with: i) } } }
         if let t = env["BEN_OPEN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.debugOpen(t) } }
     }
     /// Đang quay hay ghi âm mà thoát thì chốt tệp xong mới thoát.
@@ -180,7 +191,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { openSettings(); return false }
 
     private func every(_ t: Double, _ f: @escaping () -> Void) { let x = Timer(timeInterval: t, repeats: true) { _ in f() }; x.tolerance = t * 0.2; RunLoop.main.add(x, forMode: .common); timers.append(x) }
-    private func uses(_ k: WidgetKind) -> Bool { Store.shared.ws.widgets.contains(k) || Arranger.shared.editing && k != .clipboard }
+    private func uses(_ k: WidgetKind) -> Bool {
+        (!docks.isEmpty && Store.shared.ws.widgets.contains(k)) || (Arranger.shared.editing && k != .clipboard)
+    }
     private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() } }
     let fakeMouse = ProcessInfo.processInfo.environment["BEN_MOUSE"] != nil
     private func moved() { if fakeMouse { return }; let p = NSEvent.mouseLocation; docks.forEach { $0.pointer(p) } }
@@ -193,8 +206,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func buildDocks() {
         Popup.shared.close()
-        let want = Store.shared.config.allScreens ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
+        Arranger.shared.cancel()
         docks.forEach { $0.close() }
+        docks.removeAll()
+        guard Store.shared.config.dockEnabled else {
+            Pets.shared.rest()
+            return
+        }
+        let want = Store.shared.config.allScreens ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
         docks = want.map(DockController.init)
         docks.first?.state.primary = true
     }
@@ -205,6 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let m = NSMenu(); m.delegate = self; item.menu = m
     }
     func setReplace(_ on: Bool) {
+        guard Store.shared.config.dockEnabled else { return }
         if on { guard SystemDock.hide() else { NSSound.beep(); return }; SystemDock.setLogin(true) } else { SystemDock.restore() }
         Store.shared.config.replaceDock = on
     }
