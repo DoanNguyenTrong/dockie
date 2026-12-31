@@ -59,6 +59,17 @@ struct Workspace: Codable, Identifiable, Equatable {
     var spans: [String: Int]? = nil      // cỡ thẻ theo ô; để trống thì dùng cỡ mặc định
 }
 
+/// Command+Tab uses the system's icon targets, which are larger than dock icons.
+struct SwitcherAppearance: Codable, Equatable {
+    var theme = ThemeID.ben
+    var iconSize = 128.0
+    var magnifyOn = true
+    var magnify = 1.25
+    var showLabels = true
+    var badges = true
+    var showBoat = true
+}
+
 struct Config: Codable {
     var language = AppLanguage.vi
     var theme = ThemeID.ben
@@ -75,6 +86,7 @@ struct Config: Codable {
     var ring = true            // nhảy khi có thông báo mới
     var dockEnabled = true
     var quickAccessEnabled = false
+    var switcher = SwitcherAppearance()
     var replaceDock = false
     var shouldHideSystemDock: Bool { dockEnabled && replaceDock }
     var autoUpdate = true
@@ -175,8 +187,22 @@ struct Config: Codable {
         if let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let defData = try? JSONEncoder().encode(Config()),
            let def = try? JSONSerialization.jsonObject(with: defData) as? [String: Any],
-           let merged = try? JSONSerialization.data(withJSONObject: def.merging(saved) { $1 }),
-           let c = try? JSONDecoder().decode(Config.self, from: merged) { return c }
+           var appearance = def["switcher"] as? [String: Any] {
+            var values = def.merging(saved) { $1 }
+            if let existing = saved["switcher"] as? [String: Any] {
+                appearance.merge(existing) { $1 }
+            } else {
+                // Preserve the old switcher's actual look once. It always used native
+                // sizes, captions and badges, even if those differed on the dock.
+                for key in ["theme", "magnifyOn", "showBoat"] { appearance[key] = values[key] }
+                if let scale = values["magnify"] as? Double {
+                    appearance["magnify"] = min(1.25, max(1.1, scale))
+                }
+            }
+            values["switcher"] = appearance
+            if let merged = try? JSONSerialization.data(withJSONObject: values),
+               let config = try? JSONDecoder().decode(Config.self, from: merged) { return config }
+        }
         // Không đọc được thì giữ lại bản cũ để còn cứu.
         try? data.write(to: dir.appendingPathComponent("config-hong.json"))
         return Config()
