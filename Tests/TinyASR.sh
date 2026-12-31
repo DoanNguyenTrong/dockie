@@ -2,7 +2,8 @@
 # Exercise the production decoder and packaged models without a microphone or user recordings.
 set -euo pipefail
 cd "${0:A:h:h}"
-tmp=$(mktemp -d)
+mkdir -p build/tests
+tmp=$(mktemp -d "$PWD/build/tests/TinyASR.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 app="$tmp/Test.app/Contents"
 mkdir -p "$app/MacOS"

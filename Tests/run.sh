@@ -8,7 +8,8 @@ fi
 testFile=${1:a}
 shift
 cd "${0:A:h:h}"
-tmp=$(mktemp -d)
+mkdir -p build/tests
+tmp=$(mktemp -d "$PWD/build/tests/run.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 app="$tmp/DockieTests.app/Contents"
 mkdir -p "$app/MacOS" "$tmp/home"

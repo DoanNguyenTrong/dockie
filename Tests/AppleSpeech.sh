@@ -2,7 +2,8 @@
 # Use already-installed speech assets and synthetic audio only.
 set -euo pipefail
 cd "${0:A:h:h}"
-tmp=$(mktemp -d)
+mkdir -p build/tests
+tmp=$(mktemp -d "$PWD/build/tests/AppleSpeech.XXXXXX")
 trap 'rm -r "$tmp"' EXIT
 xcrun swiftc -target arm64-apple-macos26.0 -swift-version 5 -parse-as-library \
   Sources/AppleSpeech.swift Tests/AppleSpeechTests.swift -o "$tmp/AppleSpeechTests"
