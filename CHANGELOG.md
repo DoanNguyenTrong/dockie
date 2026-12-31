@@ -2,6 +2,7 @@
 
 ## Dockie 1.3 trên nhánh dev (chưa phát hành)
 
+- Biểu tượng mới của Dockie có chữ D màu trắng trên nền xanh, nằm giữa hai ô ứng dụng màu cam và xanh ngọc.
 - Đổi tên ứng dụng thành Dockie, giữ cấu hình cũ và hỗ trợ chọn tiếng Việt hoặc tiếng Anh ngay trong Cài đặt.
 - Đưa **Chung** lên đầu thanh bên trong Cài đặt. Mục này tập hợp các tuỳ chọn về cách hoạt động của dock, mở cùng máy và cập nhật.
 - Tách nhóm **Giao diện** thành hai trang **Dock** và **Trình chuyển ứng dụng**. Mỗi trang có khung xem trước và tuỳ chọn riêng để bật tính năng, chọn chủ đề, cỡ biểu tượng, mức phóng to, cách hiện tên ứng dụng và con thuyền ở cảnh Bến sông.

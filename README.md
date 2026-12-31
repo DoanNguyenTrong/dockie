@@ -1,3 +1,5 @@
+<img src="Assets/DockieIcon.png" alt="Dockie" align="right" width="96" height="96">
+
 # Dockie
 
 Give the Dock and the macOS **⌘Tab** app switcher different animated themes. Record audio or copy a live transcript from the Dock. Speech recognition runs on your Mac.

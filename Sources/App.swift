@@ -24,6 +24,19 @@ enum Main {
         if a.contains("--can-capture") { exit(CGPreflightScreenCaptureAccess() ? 0 : 1) }
         if a.contains("--restore-dock") { SystemDock.restore(); return }
         if a.contains("--hide-dock-test") { print(SystemDock.hide()); return }
+        if let i = a.firstIndex(of: "--icon") {
+            guard a.indices.contains(i + 1),
+                  let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let icon = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                  let png = NSBitmapImageRep(cgImage: icon).representation(using: .png, properties: [:]) else {
+                fputs("Cannot export Dockie icon. Usage: Dockie --icon <output.png>\n", stderr)
+                exit(1)
+            }
+            do { try png.write(to: URL(fileURLWithPath: a[i + 1]), options: .atomic) }
+            catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
+            return
+        }
         let app = NSApplication.shared
         if let i = a.firstIndex(of: "--badges"), a.count > i + 1 { try? Apps.badgeReport().write(toFile: a[i + 1], atomically: true, encoding: .utf8); return }
         if a.contains("--backdrops") { // đo thời gian vẽ nền từng giao diện
@@ -35,7 +48,6 @@ enum Main {
             return
         }
         if a.contains("--login-status") { print(SystemDock.loginStatus == .on); return }
-        if let i = a.firstIndex(of: "--icon"), a.count > i + 1 { AppIcon.write(a[i + 1]); return }
         app.setActivationPolicy(.accessory)
         Pulse.start(); app.delegate = AppDelegate.shared
         app.run()
@@ -629,39 +641,5 @@ extension AppDelegate: NSMenuDelegate {
         m.act(tr("Ghi âm và văn bản…", "Recordings and Transcripts…"), "waveform") { self.openSettings(.recordings) }
         m.act(tr("Cài đặt…", "Settings…"), "gearshape") { self.openSettings() }.keyEquivalent = ","
         m.act(tr("Thoát Dockie", "Quit Dockie"), "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
-    }
-}
-
-enum AppIcon {
-    @MainActor static func view() -> some View {
-        func tile(_ a: UInt32, _ b: UInt32, _ z: Double) -> some View {
-            RoundedRectangle(cornerRadius: z * 0.25, style: .continuous).fill(LinearGradient(colors: [Color(hex: a), Color(hex: b)], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: z * 0.25, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 4))
-                .frame(width: z, height: z).shadow(color: Color(hex: 0x0B1440, 0.35), radius: 16, y: 12)
-        }
-        // Thanh dock với ô giữa phóng to, trên ô là ba thanh trượt: dock tuỳ biến được.
-        return ZStack {
-            LinearGradient(colors: [Color(hex: 0x6FB4FF), Color(hex: 0x3D6BF2), Color(hex: 0x3A35B8)], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [.white.opacity(0.38), .clear], center: UnitPoint(x: 0.5, y: 0.1), startRadius: 0, endRadius: 520)
-            RoundedRectangle(cornerRadius: 74, style: .continuous).fill(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.24)], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 74, style: .continuous).strokeBorder(.white.opacity(0.65), lineWidth: 5))
-                .frame(width: 688, height: 218).shadow(color: Color(hex: 0x0B1440, 0.3), radius: 30, y: 22).offset(y: 78)
-            HStack(alignment: .bottom, spacing: 34) {
-                tile(0xFFC35A, 0xFF8A2B, 146)
-                tile(0xFFFFFF, 0xE3EAFB, 288).overlay {
-                    VStack(spacing: 30) { ForEach(0..<3) { i in
-                        let c = [Color(hex: 0xFF5D73), Color(hex: 0x3D6BF2), Color(hex: 0x1FB88A)][i], at = [30.0, -38, 14][i]
-                        ZStack { Capsule().fill(Color(hex: 0xBCC8E4)).frame(width: 184, height: 18); Circle().fill(c).frame(width: 50, height: 50).overlay(Circle().strokeBorder(.white, lineWidth: 7)).offset(x: at) }.frame(height: 40)
-                    } }
-                }
-                tile(0x5BE3B4, 0x17A982, 146)
-            }.frame(height: 288, alignment: .bottom).offset(y: 7)
-        }.frame(width: 824, height: 824).clipShape(RoundedRectangle(cornerRadius: 186, style: .continuous)).frame(width: 1024, height: 1024)
-    }
-    static func write(_ path: String) {
-        MainActor.assumeIsolated {
-            let r = Snap(view(), 1)
-            if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
-        }
     }
 }

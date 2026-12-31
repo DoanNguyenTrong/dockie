@@ -35,15 +35,16 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>NSDesktopFolderUsageDescription</key><string>Dockie hiện các tệp mới nhất trong thư mục này.</string>
 </dict></plist>
 P
-if [[ ! -f $OUT/AppIcon.icns || Sources/App.swift -nt $OUT/AppIcon.icns ]]; then
-  "$APP/Contents/MacOS/Dockie" --icon $OUT/icon.png
-  rm -rf $OUT/i.iconset; mkdir -p $OUT/i.iconset
-  for s in 16 32 128 256 512; do
-    sips -z $s $s $OUT/icon.png --out $OUT/i.iconset/icon_${s}x${s}.png >/dev/null
-    sips -z $((s*2)) $((s*2)) $OUT/icon.png --out $OUT/i.iconset/icon_${s}x${s}@2x.png >/dev/null
-  done
-  iconutil -c icns $OUT/i.iconset -o $OUT/AppIcon.icns; rm -rf $OUT/i.iconset
-fi
+# Dựng đủ các cỡ biểu tượng trực tiếp từ ảnh gốc, gồm cả màn hình Retina.
+iconset="$OUT/i.iconset"
+mkdir -p "$iconset"
+for s in 16 32 128 256 512; do
+  sips -z $s $s Assets/DockieIcon.png --out "$iconset/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) Assets/DockieIcon.png --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$iconset" -o "$OUT/AppIcon.icns"
+cp "$iconset/icon_512x512@2x.png" "$OUT/icon.png"
+rm -rf "$iconset"
 cp $OUT/AppIcon.icns "$APP/Contents/Resources/"
 cp -R Assets/*.lproj "$APP/Contents/Resources/"
 cp Assets/shortcut/nhap-ghi-am.shortcut "$APP/Contents/Resources/"; cp -R Assets/pets "$APP/Contents/Resources/"; cp -R Assets/cast "$APP/Contents/Resources/"; cp Assets/fluent/LICENSE.txt "$APP/Contents/Resources/pets/LICENSE-fluent-emoji.txt"
