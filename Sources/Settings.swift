@@ -69,16 +69,16 @@ private struct InterfaceSection: View {
                         "Show Dockie with your apps, widgets and pets."))
             }
             Toggle(isOn: $store.config.quickAccessEnabled) {
-                Label(tr("Truy cập nhanh", "Quick Access"), systemImage: "macwindow.on.rectangle")
-                Text(tr("Giữ ⌥ (Alt) và bấm Tab để chọn cửa sổ. Thêm ⇧ để lùi, thả ⌥ để mở hoặc bấm Esc để huỷ.",
-                        "Hold ⌥ (Alt) and press Tab to cycle windows. Add ⇧ to go back, release ⌥ to switch or press Esc to cancel."))
+                Label(tr("Trình chuyển ứng dụng", "App Switcher"), systemImage: "macwindow.on.rectangle")
+                Text(tr("Trang trí viền trình chuyển ứng dụng ⌘Tab của macOS theo giao diện đã chọn.",
+                        "Apply the selected theme to the edges of the macOS ⌘Tab app switcher."))
             }
             if store.config.quickAccessEnabled {
                 TimelineView(.periodic(from: .now, by: 2)) { _ in
                     if !AXIsProcessTrusted() {
                         HStack {
-                            Text(tr("Cho phép Dockie trong Trợ năng để chuyển cửa sổ.",
-                                    "Allow Dockie in Accessibility to switch windows."))
+                            Text(tr("Cho phép Dockie trong Trợ năng để định vị viền trang trí.",
+                                    "Allow Dockie in Accessibility to position the decoration."))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             Button(tr("Mở phần Trợ năng", "Open Accessibility")) {
@@ -87,7 +87,7 @@ private struct InterfaceSection: View {
                             }
                         }
                     } else if !QuickAccess.shared.isRunning {
-                        Label(tr("Đang thử lại phím tắt ⌥Tab…", "Retrying the ⌥Tab shortcut…"), systemImage: "clock")
+                        Label(tr("Đang kết nối lại với Dock của macOS…", "Reconnecting to the macOS Dock…"), systemImage: "clock")
                             .foregroundStyle(.secondary)
                     }
                 }
