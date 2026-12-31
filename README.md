@@ -29,6 +29,10 @@ Open **Settings** from the Dockie menu bar icon, even when both the dock and swi
 | **Widgets** | See **In Use** in dock order and choose new widgets from **Available**. Each workspace has its own selection. The optional AI Usage widget reads usage limits through installed Claude Code and Codex tools. |
 | **Recordings** | Choose Telegram TinyASR or Apple Speech. Switch models and languages in the widget, or choose **Auto-detect**. Copy the text as you speak. |
 
+On either Appearance page, click **Browse** or press **⌘F**. Search in English or Vietnamese, with or without accents. Filter by category, click a preview or use the arrows to cycle through matches. Each page remembers its own theme.
+
+For an external monitor, enable **General → Show on all displays**. New installations turn this on by default. If the dock is hidden, move the pointer to the bottom center of that screen.
+
 For **text only**, turn on **Auto-transcribe** and turn off **Save audio** before starting. **Discard audio** stops a Dockie recording, removes the audio and keeps the live transcript available to copy. Copy temporary text before starting another recording or quitting.
 
 Dockie checks [stable GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases) for signed updates. Choose **Ask First**, **Update Automatically** or **Don’t Check** under **General → Updates**. Development commits are available by building from source.
@@ -52,6 +56,8 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 
 - **Chung** đứng đầu thanh bên trong **Cài đặt**. Tại đây bạn có thể chọn Tiếng Việt hoặc English, chỉnh cách ẩn hiện dock, thay Dock của macOS, chỉnh độ mượt của cảnh, quản lý việc mở cùng máy và kiểm tra cập nhật. Bạn cũng có thể chọn ngôn ngữ ở màn hình chào.
 - **Giao diện** có hai trang **Dock** và **Trình chuyển ứng dụng**. Mỗi trang có công tắc riêng và cho bạn chọn chủ đề, cỡ biểu tượng, mức phóng to, cách hiện tên ứng dụng và con thuyền ở cảnh Bến sông. Rê chuột qua các biểu tượng trong khung xem trước để thử.
+- Bấm **Duyệt** hoặc nhấn **⌘F** để tìm chủ đề bằng tiếng Việt có dấu, không dấu hoặc tiếng Anh. Chọn nhóm để lọc, bấm vào hình để áp dụng hoặc dùng hai nút mũi tên để thử lần lượt.
+- Để dùng dock trên màn hình ngoài, bật **Chung → Hiện trên mọi màn hình**. Tuỳ chọn này mặc định bật khi cài mới. Khi dock ẩn, đưa con trỏ đến giữa mép dưới màn hình đó.
 - **Trình chuyển ứng dụng** mặc định tắt. Bật tính năng này và cấp quyền **Trợ năng** cho Dockie để dùng giao diện đã chọn cho ⌘Tab, kể cả khi tắt dock. Các biểu tượng nằm trên một hàng. Bạn có thể hiện tên ứng dụng đang chọn bên dưới, phóng to biểu tượng đó và bật số thông báo riêng cho bảng ⌘Tab. Các cảnh động tuân theo tuỳ chọn **Giảm chuyển động** của macOS.
 
   macOS vẫn sắp xếp ứng dụng, xử lý phím tắt và nhận các cú bấm chuột. Nếu chưa có quyền Trợ năng hoặc Dockie không nhận diện được đầy đủ các ứng dụng, bảng ⌘Tab mặc định vẫn hiện. Dockie có mặt trong bảng này khi cửa sổ Cài đặt hoặc màn hình chào đang mở.

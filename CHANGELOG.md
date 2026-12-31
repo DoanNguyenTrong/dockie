@@ -5,6 +5,8 @@
 - Đổi tên ứng dụng thành Dockie, giữ cấu hình cũ và hỗ trợ chọn tiếng Việt hoặc tiếng Anh ngay trong Cài đặt.
 - Đưa **Chung** lên đầu thanh bên trong Cài đặt. Mục này tập hợp các tuỳ chọn về cách hoạt động của dock, mở cùng máy và cập nhật.
 - Tách nhóm **Giao diện** thành hai trang **Dock** và **Trình chuyển ứng dụng**. Mỗi trang có khung xem trước và tuỳ chọn riêng để bật tính năng, chọn chủ đề, cỡ biểu tượng, mức phóng to, cách hiện tên ứng dụng và con thuyền ở cảnh Bến sông.
+- Thêm ô tìm kiếm, bộ lọc theo nhóm và hai nút chuyển chủ đề trên cả hai trang Giao diện. Nhấn ⌘F để tìm bằng tiếng Anh hoặc tiếng Việt có dấu hay không dấu.
+- Mặc định hiện dock trên mọi màn hình khi cài mới. Giữ lựa chọn cũ khi nâng cấp. Sửa cách gọi dock ở mép dưới và nhận biết ứng dụng toàn màn hình trên từng màn hình.
 - Bảng ⌘Tab giữ một hàng biểu tượng, có thể hiện số thông báo và tên ứng dụng đang chọn bên dưới. Các cảnh động tuân theo tuỳ chọn Giảm chuyển động của macOS.
 - Giao diện ⌘Tab cần quyền Trợ năng. macOS vẫn xử lý phím tắt, thao tác bấm chuột và thứ tự ứng dụng. Dockie xuất hiện trong bảng này khi bạn mở Cài đặt hoặc màn hình chào.
 - Chuyển ghi âm thành văn bản ngay trên Mac với Telegram TinyASR đi kèm hoặc Apple Speech. Chọn ngôn ngữ nói, xem và sao chép lời ngay khi đang ghi. Dockie lưu bản chép lời hoàn chỉnh sau khi dừng.

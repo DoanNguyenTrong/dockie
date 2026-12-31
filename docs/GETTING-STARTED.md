@@ -23,9 +23,13 @@ Choose **English** in the welcome window or in **Cài đặt → Chung → Ngôn
 
 **General** is first in the Settings sidebar. It also controls opening at login, replacing the macOS Dock, dock visibility, window spacing and updates.
 
+**Show on all displays** is on for new installations. Dockie keeps your saved choice when upgrading. Turn it off to use only the primary display. When the dock is hidden, move the pointer to the bottom center of the display you want. In a full-screen Space, hold it there briefly.
+
 ## Customize the dock and app switcher
 
 The **Appearance** group in the Settings sidebar has two pages. Each has its own on/off switch, theme, icon size, magnification and app name settings. With the Riverbank theme, you can also show or hide the boat on each page. Move the pointer over the preview icons to try your settings.
+
+Click **Browse** to open the gallery or press **⌘F** to search. Try a name, a description like `sleeping cat` or a Vietnamese name without accents like `dien bien`. Use **All Categories** to narrow the results. Typing leaves the current theme in place. Click a thumbnail to apply it, or press Return to apply the first match. The arrows step through matching themes and wrap around. Click **Done** to return to the appearance controls.
 
 - **Dock** starts on. If Dockie was replacing the macOS Dock, turning this off restores it. Turning it back on reapplies your replacement preference.
 - **App Switcher** starts off. Turn it on to style the full Command+Tab panel, even when the dock is off. Its notification badges are independent of the dock’s badges.
@@ -86,6 +90,8 @@ Run these commands from the project root. The tests use temporary profiles, gene
 Tests/run.sh Tests/LocalizationTests.swift
 Tests/run.sh Tests/IntegrationTests.swift
 Tests/run.sh Tests/AppearanceTests.swift
+Tests/run.sh Tests/ThemeSearchTests.swift
+Tests/run.sh Tests/DisplayTests.swift
 Tests/run.sh Tests/WidgetSectionsTests.swift --drag
 Tests/run.sh Tests/UpdaterTests.swift
 Tests/TinyASR.sh
