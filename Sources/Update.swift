@@ -7,17 +7,58 @@ import SwiftUI
 /// Chỉ nhận bản ký bằng đúng khoá của bản đang chạy, nên tệp bị tráo trên đường tải hay trên GitHub đều bị từ chối.
 @Observable final class Updater {
     static let shared = Updater()
-    struct Release { var version: String; var zip: URL; var page: URL }
-    enum Step: Equatable { case idle, checking, latest, found, loading, ready, failed(String) }
+    struct Release: Equatable { let version: String; let zip: URL; let page: URL }
+    enum Step: Equatable { case idle, checking, empty, latest, found, loading, ready, failed(String) }
     private(set) var step = Step.idle
     private(set) var release: Release?
     @ObservationIgnored private var fresh: URL?
     @ObservationIgnored private var checked = Date.distantPast
 
-    private static let env = ProcessInfo.processInfo.environment
-    private static let feed = URL(string: env["BEN_FEED"] ?? "https://api.github.com/repos/DoanNguyenTrong/dockie/releases/latest")!
-    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-    static func newer(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
+    static let repository = "DoanNguyenTrong/dockie"
+    static let releases = URL(string: "https://github.com/\(repository)/releases")!
+    static let feed = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=100")!
+    static let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0"
+    private static let identifier = "app.dockie.mac"
+
+    /// Chỉ nhận X.Y hoặc X.Y.Z. Hai dạng 1.2 và 1.2.0 là cùng một bản.
+    private static func components(_ version: String) -> [UInt32]? {
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard (2...3).contains(parts.count) else { return nil }
+        var result: [UInt32] = []
+        for part in parts {
+            guard let number = UInt32(part), String(number) == part else { return nil }
+            result.append(number)
+        }
+        if result.count == 2 { result.append(0) }
+        return result
+    }
+
+    static func newer(_ a: String, than b: String) -> Bool {
+        guard let lhs = components(a), let rhs = components(b) else { return false }
+        return rhs.lexicographicallyPrecedes(lhs)
+    }
+
+    private struct GitHubRelease: Decodable {
+        struct Asset: Decodable { let name, browser_download_url: String }
+        let tag_name: String
+        let draft, prerelease: Bool
+        let assets: [Asset]
+
+        var dockie: Release? {
+            let version = tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name
+            guard !draft, !prerelease, components(version) != nil else { return nil }
+            // Không mở html_url từ phản hồi. Cả hai đường dẫn phải thuộc kho Dockie.
+            let page = releases.appendingPathComponent("tag").appendingPathComponent(tag_name)
+            let downloads = releases.appendingPathComponent("download").appendingPathComponent(tag_name)
+            for name in ["Dockie.zip", "Dockie-\(version).zip", "Dockie-v\(version).zip"] {
+                let zip = downloads.appendingPathComponent(name)
+                if assets.contains(where: { $0.name == name && $0.browser_download_url == zip.absoluteString }) {
+                    return Release(version: version, zip: zip, page: page)
+                }
+            }
+            return nil
+        }
+    }
 
     /// Điều kiện chữ ký của bản đang chạy. Ký tạm (ad hoc) thì điều kiện gắn với đúng một bản dựng, không dùng để nhận bản mới được.
     private static let rule: SecRequirement? = {
@@ -28,7 +69,7 @@ import SwiftUI
         return r
     }()
     /// Bản dựng riêng ký khác bản công khai thì chỉ báo có bản mới, không tự thay.
-    let canInstall = Bundle.main.bundleIdentifier == "app.dockie.mac" && rule != nil && FileManager.default.isWritableFile(atPath: Bundle.main.bundlePath) && !Bundle.main.bundlePath.contains("/AppTranslocation/")
+    let canInstall = Bundle.main.bundleIdentifier == identifier && rule != nil && FileManager.default.isWritableFile(atPath: Bundle.main.bundlePath) && !Bundle.main.bundlePath.contains("/AppTranslocation/")
 
     // MARK: Tìm và tải
 
@@ -38,22 +79,67 @@ import SwiftUI
         if Date().timeIntervalSince(checked) > 6 * 3600, step != .loading, step != .ready { Task { @MainActor in await check(); if step == .found, canInstall { await load() } } }
         else if step == .ready, quiet { install() }
     }
-    /// Không cài lúc đang quay, ghi âm, hẹn giờ, mở cửa sổ của app, hay vừa chạm chuột và bàn phím.
+    /// Kiểm tra lại ngay trước khi cài, kể cả khi bắt đầu ghi trong lúc tải.
+    var installBlockedReason: String? {
+        let voice = Voice.shared, capture = Capture.shared, queue = Transcripts.shared
+        if capture.on || capture.starting || voice.on || voice.starting || queue.isBusy || !queue.waiting.isEmpty {
+            return tr("Đợi ghi âm, quay màn hình và chép lời hoàn tất rồi cài đặt.",
+                      "Wait for recording and transcription to finish before installing.")
+        }
+        if voice.textResult != nil {
+            return tr("Sao chép rồi xoá bản chép lời trong mục Ghi âm trước khi cài đặt.",
+                      "Copy and clear your transcript in Recordings before installing.")
+        }
+        return nil
+    }
+
     private var quiet: Bool {
-        !Capture.shared.on && !Voice.shared.on && !Voice.shared.starting && !Transcripts.shared.isBusy && !Focus.shared.active && !Popup.shared.isOpen && !NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
-            && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > (Double(Self.env["BEN_IDLE"] ?? "") ?? 120)
+        installBlockedReason == nil && Transcripts.shared.unsaved.isEmpty && Transcripts.shared.drafts.isEmpty
+            && !Focus.shared.active && !Popup.shared.isOpen
+            && !NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
+            && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > 120
     }
 
     @MainActor func check() async {
         guard step != .checking, step != .loading, step != .ready else { return }
-        step = .checking; checked = Date()
-        var q = URLRequest(url: Self.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20); q.setValue("Dockie", forHTTPHeaderField: "User-Agent")
-        guard let (d, _) = try? await URLSession.shared.data(for: q), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let tag = o["tag_name"] as? String,
-              let page = (o["html_url"] as? String).flatMap(URL.init), let zip = (o["assets"] as? [[String: Any]] ?? []).compactMap({ ($0["browser_download_url"] as? String).flatMap(URL.init) }).first(where: { $0.pathExtension == "zip" })
-        else { step = .failed(tr("Chưa hỏi được GitHub. Dockie sẽ thử lại sau.", "Couldn’t reach GitHub. Dockie will try again later.")); return }
-        let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        guard Self.newer(v, than: Self.current) else { step = .latest; return }
-        release = Release(version: v, zip: zip, page: page); step = .found
+        step = .checking; release = nil; checked = Date()
+        var request = URLRequest(url: Self.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("Dockie", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            readReleases(data, response: response)
+        } catch {
+            step = .failed(tr("Chưa kết nối được với GitHub. Dockie sẽ thử lại sau.",
+                              "Couldn’t reach GitHub. Dockie will try again later."))
+        }
+    }
+
+    func readReleases(_ data: Data, response: URLResponse) {
+        release = nil
+        guard let http = response as? HTTPURLResponse, http.url == Self.feed else {
+            step = .failed(tr("Không xác minh được nguồn cập nhật của Dockie.",
+                              "Couldn’t verify Dockie’s update source."))
+            return
+        }
+        guard http.statusCode == 200 else {
+            step = .failed(tr("Không tải được danh sách bản phát hành từ GitHub (HTTP \(http.statusCode)).",
+                              "Couldn’t get Dockie’s releases from GitHub (HTTP \(http.statusCode))."))
+            return
+        }
+        guard let list = try? JSONDecoder().decode([GitHubRelease].self, from: data) else {
+            step = .failed(tr("Không đọc được danh sách bản phát hành của Dockie.",
+                              "Couldn’t read Dockie’s release list."))
+            return
+        }
+        let valid = list.compactMap(\.dockie)
+        guard let latest = valid.max(by: { Self.newer($1.version, than: $0.version) }) else {
+            step = .empty
+            return
+        }
+        guard Self.newer(latest.version, than: Self.current) else { step = .latest; return }
+        release = latest
+        step = .found
     }
 
     @MainActor func load() async {
@@ -61,7 +147,9 @@ import SwiftUI
         step = .loading
         let here = Bundle.main.bundleURL
         do {
-            let (tmp, _) = try await URLSession.shared.download(from: r.zip)
+            let (tmp, response) = try await URLSession.shared.download(from: r.zip)
+            defer { try? FileManager.default.removeItem(at: tmp) }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             // Cùng ổ đĩa với app để lúc thay chỉ là đổi tên.
             let box = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: here, create: true)
             let app = try await Task.detached { try Self.open(tmp, in: box, version: r.version) }.value
@@ -70,26 +158,48 @@ import SwiftUI
     }
     private struct Refused: Error { var why: String }
     private static func open(_ zip: URL, in box: URL, version: String) throws -> URL {
-        defer { try? FileManager.default.removeItem(at: zip) }
         do {
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); p.arguments = ["-x", "-k", zip.path, box.path]
             try p.run(); p.waitUntilExit()
             let app = box.appendingPathComponent("Dockie.app")
-            guard p.terminationStatus == 0, let b = Bundle(url: app) else { throw Refused(why: tr("Tệp tải về bị hỏng. Dockie sẽ thử lại sau.", "The download was damaged. Dockie will try again later.")) }
-            var code: SecStaticCode?
-            guard let rule, SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
-                  SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode), rule) == errSecSuccess
-            else { throw Refused(why: tr("Bản tải về không đúng chữ ký của Dockie nên đã bị bỏ.", "The signature didn’t match Dockie. The download was discarded.")) }
-            // Số bản nằm trong phần đã ký, nên không thể đưa bản cũ ra giả làm bản mới.
-            guard b.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version, newer(version, than: current) else { throw Refused(why: tr("Số bản trong tệp tải về không khớp nên đã bị bỏ.", "The version didn’t match. The download was discarded.")) }
+            guard p.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile) }
+            try validate(app, version: version)
             return app
         } catch { try? FileManager.default.removeItem(at: box); throw error }
+    }
+
+    static func matches(_ info: [String: Any], version: String) -> Bool {
+        info["CFBundleIdentifier"] as? String == identifier
+            && info["CFBundleShortVersionString"] as? String == version
+            && newer(version, than: current)
+    }
+
+    private static func validate(_ app: URL, version: String) throws {
+        guard (try? app.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
+              let info = Bundle(url: app)?.infoDictionary, matches(info, version: version) else {
+            throw Refused(why: tr("Ứng dụng hoặc phiên bản không khớp. Đã bỏ bản tải về.",
+                                  "The app or version didn’t match. The download was discarded."))
+        }
+        var code: SecStaticCode?
+        guard let rule, SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
+              SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode), rule) == errSecSuccess
+        else { throw Refused(why: tr("Bản tải về không đúng chữ ký của Dockie nên đã bị bỏ.",
+                                     "The signature didn’t match Dockie. The download was discarded.")) }
     }
 
     // MARK: Cài
 
     func install() {
-        guard step == .ready, let fresh else { return }
+        guard step == .ready, canInstall, let fresh, let release, installBlockedReason == nil else { return }
+        // Bản tải về có thể đã nằm trên đĩa nhiều giờ trong khi chờ máy rảnh.
+        do {
+            try Self.validate(fresh, version: release.version)
+        } catch {
+            try? FileManager.default.removeItem(at: fresh.deletingLastPathComponent())
+            self.fresh = nil
+            step = .failed((error as? Refused)?.why ?? error.localizedDescription)
+            return
+        }
         do {
             _ = try FileManager.default.replaceItemAt(Bundle.main.bundleURL, withItemAt: fresh)
             try? FileManager.default.removeItem(at: fresh.deletingLastPathComponent())
@@ -103,22 +213,38 @@ struct UpdateSection: View {
     var u = Updater.shared
     var body: some View {
         Section(tr("Cập nhật", "Updates")) {
-            Toggle(isOn: $s.config.autoUpdate) { Text(tr("Tự động cập nhật", "Automatic updates")); Text(u.canInstall ? tr("Tải bản mới từ GitHub và cài khi bạn rời máy vài phút. Dock tắt rồi mở lại trong giây lát.", "Download updates from GitHub and install when your Mac is idle. Dockie will restart briefly.") : tr("Báo khi có bản mới. Bản đang dùng không tự cài được, bạn tải về rồi chép đè.", "Notify me when updates are available. This build requires manual installation.")) }
+            LabeledContent(tr("Nguồn cập nhật", "Update source")) {
+                Link("GitHub · \(Updater.repository)", destination: Updater.releases)
+            }
+            Toggle(isOn: $s.config.autoUpdate) {
+                Text(tr("Tự động cập nhật", "Automatic updates"))
+                Text(u.canInstall
+                     ? tr("Tải bản mới đã ký của Dockie và cài khi máy rảnh. Dockie sẽ khởi động lại.",
+                          "Download signed Dockie releases and install when your Mac is idle. Dockie will restart.")
+                     : tr("Báo khi có bản mới của Dockie để bạn tải về và tự cài.",
+                          "Notify me when a new Dockie release is available for manual installation."))
+            }
             LabeledContent {
                 switch u.step {
                 case .checking, .loading: ProgressView().controlSize(.small)
-                case .found where u.canInstall: Button(tr("Tải và cài", "Download and Install")) { Task { await u.load(); u.install() } }
+                case .found where u.canInstall:
+                    Button(tr("Tải và cài", "Download and Install")) { Task { await u.load(); u.install() } }
+                        .disabled(u.installBlockedReason != nil)
                 case .found: Button(tr("Mở trang tải", "Open Downloads")) { u.release.map { _ = NSWorkspace.shared.open($0.page) } }
-                case .ready: Button(tr("Cài ngay", "Install Now")) { u.install() }
+                case .ready:
+                    Button(tr("Cài ngay", "Install Now")) { u.install() }
+                        .disabled(u.installBlockedReason != nil)
                 default: Button(tr("Kiểm tra ngay", "Check Now")) { Task { await u.check() } }
                 }
             } label: { Text(tr("Phiên bản \(Updater.current)", "Version \(Updater.current)")); if let t = note { Text(t) } }
         }
     }
     private var note: String? {
-        switch u.step {
+        if u.canInstall, u.step == .ready || u.step == .found, let reason = u.installBlockedReason { return reason }
+        return switch u.step {
         case .idle: nil
         case .checking: tr("Đang hỏi GitHub", "Checking GitHub…")
+        case .empty: tr("Chưa có bản phát hành ổn định của Dockie.", "No stable Dockie releases are available yet.")
         case .latest: tr("Bạn đang dùng bản mới nhất", "You’re up to date")
         case .found: tr("Đã có bản \(u.release?.version ?? "")", "Version \(u.release?.version ?? "") is available")
         case .loading: tr("Đang tải bản \(u.release?.version ?? "")", "Downloading version \(u.release?.version ?? "")")
