@@ -1,7 +1,10 @@
 import AppKit
 import SwiftUI
 
-@main enum Main {
+#if !DOCKIE_TEST
+@main
+#endif
+enum Main {
     static func main() {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--guard"), a.count > i + 1, let p = pid_t(a[i + 1]) { SystemDock.runGuard(p) }
