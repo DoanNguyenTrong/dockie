@@ -3,10 +3,10 @@ import SwiftUI
 import Observation
 
 enum DockItem: Equatable, Identifiable {
-    case workspace, app(String), sep(Int), widget(WidgetKind), folder(String), trash
+    case workspace, app(DockApp), sep(Int), widget(WidgetKind), folder(String), trash
     var id: String {
         switch self {
-        case .workspace: "ws"; case .app(let p): "a:" + p; case .sep(let i): "s\(i)"
+        case .workspace: "ws"; case .app(let app): app.id; case .sep(let i): "s\(i)"
         case .widget(let k): "w:" + k.rawValue; case .folder(let p): "f:" + p; case .trash: "trash"
         }
     }
@@ -119,12 +119,8 @@ final class DockController: NSObject {
     private var before: (ws: String, widgets: [WidgetKind], size: Double)?
     func rebuild() {
         let ws = Store.shared.ws, was = state.slots, wasX0 = state.x0, wasR = state.x0 + state.total
-        var out: [DockItem] = [.workspace] + ws.apps.map { .app($0) }
-        if cfg.showOtherRunning {
-            let extra = Apps.shared.running.map(\.path).filter { !ws.apps.contains($0) && $0 != Bundle.main.bundlePath }
-            var seen = Set<String>(); let uniq = extra.filter { seen.insert($0).inserted }
-            if !uniq.isEmpty { out.append(.sep(0)); out += uniq.map { .app($0) } }
-        }
+        var out: [DockItem] = [.workspace] + DockApp.items(pins: ws.apps, running: Apps.shared.running,
+                                                          showOtherRunning: cfg.showOtherRunning)
         if !ws.widgets.isEmpty { out.append(.sep(1)); out += ws.widgets.map { .widget($0) } }
         out.append(.sep(2)); out += ws.folders.map { .folder($0) }; out.append(.trash)
         var ids = Set<String>(); items = out.filter { ids.insert($0.id).inserted }
@@ -410,10 +406,10 @@ final class DockController: NSObject {
 
     func click(_ s: Slot, _ p: CGPoint, option: Bool = false) {
         switch s.item {
-        case .app(let path):
+        case .app(let app):
             Popup.shared.close()
-            if Apps.shared.info(path) == nil { launched(path) } else { splash(s.id) }
-            Apps.shared.open(path)
+            if app.running == nil { launched(app.path) } else { splash(s.id) }
+            app.open()
         case .widget(let k):
             if let control = musicControl(in: s, at: p) {
                 control.perform()
@@ -432,36 +428,41 @@ final class DockController: NSObject {
     }
 
     /// Menu của từng app, xếp như Dock của macOS: cửa sổ, lệnh của app, tuỳ chọn, ẩn và thoát.
-    private func appMenu(_ m: NSMenu, _ path: String) {
+    private func appMenu(_ m: NSMenu, _ item: DockApp) {
+        let path = item.path
         let st = Store.shared, line = { if let l = m.items.last, !l.isSeparatorItem { m.addItem(.separator()) } }
         let options = {
             let o = NSMenuItem(title: tr("Tuỳ chọn", "Options"), action: nil, keyEquivalent: ""), os = NSMenu(); os.autoenablesItems = false
-            if st.ws.apps.contains(path) { os.act(tr("Bỏ khỏi Dock", "Remove from Dock"), "pin.slash") { st.ws.apps.removeAll { $0 == path } } } else { os.act(tr("Giữ trong Dock", "Keep in Dock"), "pin") { st.ws.apps.append(path) } }
+            if item.primary {
+                if st.ws.apps.contains(path) { os.act(tr("Bỏ khỏi Dock", "Remove from Dock"), "pin.slash") { st.ws.apps.removeAll { $0 == path } } } else { os.act(tr("Giữ trong Dock", "Keep in Dock"), "pin") { st.ws.apps.append(path) } }
+            }
             os.act(tr("Hiện trong Finder", "Show in Finder"), "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
             o.submenu = os; m.addItem(o)
         }
-        guard let r = Apps.shared.info(path) else { m.act(tr("Mở", "Open"), nil) { self.launched(path); Apps.shared.open(path) }; line(); options(); return }
+        guard let r = item.running else { m.act(tr("Mở", "Open"), nil) { self.launched(path); Apps.shared.open(path) }; line(); options(); return }
+        // Keep the original process even if a sibling takes over its pin while this menu is open.
+        guard let app = item.application else { options(); return }
         for (t, w) in Apps.shared.windows(r.pid).prefix(12) { m.act(t.count > 48 ? String(t.prefix(47)) + "…" : t, "macwindow") {
             AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse); AXUIElementPerformAction(w, kAXRaiseAction as CFString)
-            Apps.shared.app(path)?.bring() } }
+            app.bring() } }
         let u = Music.shared
-        if u.hasTrack, u.source?.id == Apps.shared.app(path)?.bundleIdentifier {
+        if u.hasTrack, !item.hasSibling(in: Apps.shared.running), u.source?.id == app.bundleIdentifier {
             line(); m.act(u.buttonPlaying ? tr("Tạm dừng", "Pause") : tr("Phát", "Play"), u.buttonPlaying ? "pause.fill" : "play.fill") { u.command("playpause") }
             m.act(tr("Bài tiếp", "Next Track"), "forward.end.fill") { u.command("next track") }; m.act(tr("Bài trước", "Previous Track"), "backward.end.fill") { u.command("previous track") }
         }
         let tops = AppMenu.tops(r.pid)
-        if tops.count > 1 { line(); for c in AppMenu.quick(AppMenu.items(tops[1].menu)) { AppMenu.add(c, to: m, path) } }
+        if tops.count > 1 { line(); for c in AppMenu.quick(AppMenu.items(tops[1].menu)) { AppMenu.add(c, to: m, app) } }
         if !tops.isEmpty {
             line(); let i = NSMenuItem(title: tr("Tất cả lệnh", "All Commands"), action: nil, keyEquivalent: ""), all = NSMenu(); all.autoenablesItems = false
-            for t in tops { let x = NSMenuItem(title: t.title, action: nil, keyEquivalent: ""); x.submenu = LazyMenu { AppMenu.fill($0, t.menu, path) }; all.addItem(x) }
+            for t in tops { let x = NSMenuItem(title: t.title, action: nil, keyEquivalent: ""); x.submenu = LazyMenu { AppMenu.fill($0, t.menu, app) }; all.addItem(x) }
             i.submenu = all; m.addItem(i)
-            if let c = AppMenu.items(tops[0].menu).first(where: AppMenu.isSettings) { AppMenu.add(c, to: m, path) }
+            if let c = AppMenu.items(tops[0].menu).first(where: AppMenu.isSettings) { AppMenu.add(c, to: m, app) }
         } else if !AXIsProcessTrusted() { line(); m.act(tr("Cho phép đọc menu của app…", "Allow Access to App Menus…"), nil) { openPrivacy("Accessibility") } }
         line(); options()
         if path != Store.finder {
-            line(); m.act(r.hidden ? tr("Hiện lại", "Show") : tr("Ẩn", "Hide"), nil) { let a = Apps.shared.app(path); _ = r.hidden ? a?.unhide() : a?.hide() }
-            m.act(tr("Thoát", "Quit"), nil) { Apps.shared.app(path)?.terminate() }
-            let f = m.act(tr("Buộc thoát", "Force Quit"), nil) { Apps.shared.app(path)?.forceTerminate() }
+            line(); m.act(r.hidden ? tr("Hiện lại", "Show") : tr("Ẩn", "Hide"), nil) { _ = r.hidden ? app.unhide() : app.hide() }
+            m.act(tr("Thoát", "Quit"), nil) { app.terminate() }
+            let f = m.act(tr("Buộc thoát", "Force Quit"), nil) { app.forceTerminate() }
             f.isAlternate = true; f.keyEquivalentModifierMask = .option
         }
     }
@@ -470,7 +471,7 @@ final class DockController: NSObject {
         let m = NSMenu(); m.autoenablesItems = false
         let st = Store.shared
         switch s?.item {
-        case .app(let path): appMenu(m, path); return m
+        case .app(let app): appMenu(m, app); return m
         case .folder(let p):
             m.act(tr("Mở trong Finder", "Open in Finder"), "folder") { NSWorkspace.shared.open(URL(fileURLWithPath: p)) }
             m.act(tr("Bỏ khỏi Dock", "Remove from Dock"), "pin.slash") { st.ws.folders.removeAll { $0 == p } }
@@ -550,7 +551,7 @@ final class DockController: NSObject {
     }
 
     func pinIndex(_ x: Double) -> Int {
-        state.slots.filter { if case .app(let p) = $0.item { return Store.shared.ws.apps.contains(p) && $0.x + $0.w / 2 < x }; return false }.count
+        state.slots.filter { if case .app(let app) = $0.item { return app.primary && Store.shared.ws.apps.contains(app.path) && $0.x + $0.w / 2 < x }; return false }.count
     }
     func dragApp(_ path: String, _ p: CGPoint) {
         let up = p.y > Self.margin + state.height + 60
@@ -591,7 +592,7 @@ final class DockController: NSObject {
             for a in apps.map(\.path) { if let o = l.firstIndex(of: a) { l.remove(at: o); if o < i { i -= 1 } }; l.insert(a, at: min(i, l.count)); i += 1 }
             Store.shared.ws.apps = l; return true
         }
-        if case .app(let path) = s?.item { splash(s!.id); Apps.shared.open(path, files: urls); return true }
+        if case .app(let app) = s?.item { splash(app.id); return app.open(files: urls) }
         let dirs = urls.filter(\.hasDirectoryPath).map(\.path).filter { !Store.shared.ws.folders.contains($0) }
         Store.shared.ws.folders += dirs
         return !dirs.isEmpty
@@ -639,7 +640,7 @@ final class DockContainer: NSView {
         if let q = pet { if c.holding != nil || hypot(pt(e).x - q.at.x, pt(e).y - q.at.y) > 5 { c.hold(q.a, pt(e)) }; return }
         guard let d = down else { return }; let p = pt(e)
         if c.state.drag == nil, hypot(p.x - d.at.x, p.y - d.at.y) < 7 { return }
-        if case .app(let path) = d.slot?.item { c.dragApp(path, p) }
+        if case .app(let app) = d.slot?.item, app.primary { c.dragApp(app.path, p) }
         if case .widget(let k) = d.slot?.item { let q = c.screenPoint(p); if !moving { moving = true; Arranger.shared.begin(k, q, fromDock: true) }; Arranger.shared.move(q) }
     }
     override func mouseUp(with e: NSEvent) {

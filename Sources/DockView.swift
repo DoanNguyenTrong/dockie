@@ -103,7 +103,7 @@ struct DockView: Seen {
     }
     private func label(_ i: DockItem) -> String? {
         switch i {
-        case .app(let p): Store.shared.config.showLabels ? Apps.shared.name(p) : nil
+        case .app(let app): Store.shared.config.showLabels ? app.label : nil
         case .folder(let p): Store.shared.config.showLabels ? Apps.shared.name(p) : nil
         case .trash: Store.shared.config.showLabels ? tr("Thùng rác", "Trash") : nil
         case .workspace: Store.shared.ws.displayName
@@ -181,12 +181,12 @@ struct SlotView: Seen {
                 .overlay(alignment: .topLeading) { if a.editing && a.kind == nil { Image(systemName: "minus").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white).frame(width: 18, height: 18).background(Color(hex: 0x3A3C41), in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.2)).offset(x: -5, y: -5) } }
                 .frame(width: slot.w - 6 * state.k, height: state.height - 14 * state.k)
                 .padding(.bottom, 7 * state.k)
-        case .app(let p):
-            icon(Apps.shared.icon(p), dim: Apps.shared.info(p)?.hidden == true)
-                .overlay(alignment: .topTrailing) { if let b = Apps.shared.badges[p] { badge(b) } }
-                .opacity(state.drag?.path == p || (state.ghost?.path == p && state.ghost?.mode == .landing) ? 0.001 : 1)
+        case .app(let app):
+            icon(Apps.shared.icon(app.path), dim: app.running?.hidden == true)
+                .overlay(alignment: .topTrailing) { if app.primary, let b = Apps.shared.badges[app.path] { badge(b) } }
+                .opacity(app.primary && (state.drag?.path == app.path || (state.ghost?.path == app.path && state.ghost?.mode == .landing)) ? 0.001 : 1)
                 .overlay(alignment: .bottom) {
-                    if let r = Apps.shared.info(p) {
+                    if let r = app.running {
                         let front = r.pid == Apps.shared.frontPID
                         DockShape(radius: theme.pixel ? 0 : 2 * state.k).fill(front ? theme.accent : theme.ink.opacity(0.75))
                             .frame(width: (front ? 12 : 4) * state.k, height: 4 * state.k).padding(.bottom, 4 * state.k)

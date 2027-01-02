@@ -34,11 +34,21 @@ import Observation
         refresh()
     }
     func refresh() {
-        let list = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleURL != nil && !$0.isTerminated }
-            .map { Info(path: $0.bundleURL!.path, name: $0.localizedName ?? "", bundleID: $0.bundleIdentifier, pid: $0.processIdentifier, hidden: $0.isHidden) }
+        let snapshot = NSWorkspace.shared.runningApplications.compactMap { app -> Info? in
+            guard app.activationPolicy == .regular, !app.isTerminated, app.processIdentifier > 0,
+                  let path = app.bundleURL?.path else { return nil }
+            return Info(path: path, name: app.localizedName ?? "", bundleID: app.bundleIdentifier,
+                        pid: app.processIdentifier, hidden: app.isHidden)
+        }
+        let list = Self.ordered(snapshot, previous: running)
         if list != running { running = list }
         let f = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
         if f != frontPID { frontPID = f; if let p = list.first(where: { $0.pid == f })?.path { onFront?(p) } }
+    }
+    /// Keep the same process on a pin when NSWorkspace changes enumeration order.
+    static func ordered(_ snapshot: [Info], previous: [Info]) -> [Info] {
+        var byPID = Dictionary(snapshot.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
+        return (previous + snapshot).compactMap { byPID.removeValue(forKey: $0.pid) }
     }
     func info(_ path: String) -> Info? { running.first { $0.path == path } }
 
@@ -119,8 +129,10 @@ import Observation
         if now != badges { badges = now }
         if t < calmUntil { known.merge(now) { $1 }; return }
         let new = Bell.fresh(known, now) { p in
-            guard let i = self.info(p) else { return false }
-            return i.pid == self.frontPID || (NSRunningApplication(processIdentifier: i.pid)?.launchDate).map { t.timeIntervalSince($0) < 15 } ?? false
+            self.running.contains { app in
+                guard app.path == p else { return false }
+                return app.pid == self.frontPID || (NSRunningApplication(processIdentifier: app.pid)?.launchDate).map { t.timeIntervalSince($0) < 15 } ?? false
+            }
         }
         if Self.log, now != known { for (p, v) in now where known[p] != v { print("SO", p, known[p] ?? "-", "->", v, "| đang mở:", info(p) != nil, "| phía trước:", info(p)?.pid == frontPID, "| nhảy:", new.contains(p)); fflush(stdout) } }
         known = now

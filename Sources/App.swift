@@ -133,6 +133,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Pulse.at("tìm Dock macOS"); _ = Motion.watch; watchTab(); SystemDock.findBar()
         every(0.7) { [weak self] in guard let self else { return }; self.docks.forEach { $0.settle(); $0.checkCover(); $0.checkPointer() }; if ProcessInfo.processInfo.environment["BEN_SELFTEST"] == nil { Room.shared.tick(self.docks) } }
         every(3) {
+            // An accessory can become a regular app without a workspace launch notification.
+            if store.config.dockEnabled { Apps.shared.refresh() }
             // Dock macOS bị trả lại ngoài ý muốn thì ẩn lại.
             if store.config.shouldHideSystemDock, !SystemDock.isHidden, Date().timeIntervalSince(healed) > 30 { healed = Date(); SystemDock.hide() }
             SystemDock.findBar()

@@ -30,22 +30,24 @@ enum AppMenu {
     }
     static func isSettings(_ c: Cmd) -> Bool { c.key == "," && c.sub == nil && c.enabled }
 
-    static func press(_ path: String, _ e: AXUIElement) {
-        let a = Apps.shared.app(path); if a?.isHidden == true { a?.unhide() }; a?.bring()
+    static func press(_ app: NSRunningApplication, _ e: AXUIElement) {
+        guard !app.isTerminated else { return }
+        if app.isHidden { app.unhide() }
+        app.bring()
         // Nhiều app chỉ cho bấm lệnh khi đã lên phía trước.
         func go(_ left: Int) {
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.2) { if AXUIElementPerformAction(e, kAXPressAction as CFString) != .success, left > 0 { go(left - 1) } }
         }
         go(2)
     }
-    static func add(_ c: Cmd, to m: NSMenu, _ path: String) {
+    static func add(_ c: Cmd, to m: NSMenu, _ app: NSRunningApplication) {
         if c.line { if let l = m.items.last, !l.isSeparatorItem { m.addItem(.separator()) }; return }
         let t = c.title.count > 60 ? String(c.title.prefix(59)) + "…" : c.title
-        if let s = c.sub { let i = NSMenuItem(title: t, action: nil, keyEquivalent: ""); i.submenu = LazyMenu { fill($0, s, path) }; m.addItem(i); return }
-        let i = m.act(t, nil) { press(path, c.el) }; i.isEnabled = c.enabled; i.state = c.marked ? .on : .off
+        if let s = c.sub { let i = NSMenuItem(title: t, action: nil, keyEquivalent: ""); i.submenu = LazyMenu { fill($0, s, app) }; m.addItem(i); return }
+        let i = m.act(t, nil) { press(app, c.el) }; i.isEnabled = c.enabled; i.state = c.marked ? .on : .off
     }
-    static func fill(_ m: NSMenu, _ menu: AXUIElement, _ path: String) {
-        for c in items(menu) { add(c, to: m, path) }
+    static func fill(_ m: NSMenu, _ menu: AXUIElement, _ app: NSRunningApplication) {
+        for c in items(menu) { add(c, to: m, app) }
         if m.items.last?.isSeparatorItem == true { m.removeItem(at: m.items.count - 1) }
         if m.items.isEmpty { m.act(tr("Không có mục nào", "No Items"), nil) {}.isEnabled = false }
     }
