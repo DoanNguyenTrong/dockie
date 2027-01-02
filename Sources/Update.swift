@@ -121,10 +121,6 @@ import SwiftUI
             return tr("Đợi ghi âm, quay màn hình và chép lời hoàn tất rồi cài đặt.",
                       "Wait for recording and transcription to finish before installing.")
         }
-        if voice.textResult != nil {
-            return tr("Sao chép rồi xoá bản chép lời trong mục Ghi âm trước khi cài đặt.",
-                      "Copy and clear your transcript in Recordings before installing.")
-        }
         return nil
     }
 
@@ -232,7 +228,7 @@ import SwiftUI
 
     // MARK: Cài
 
-    func install() {
+    @MainActor func install() {
         guard step == .ready, canInstall, let fresh, let release, installBlockedReason == nil else { return }
         // Bản tải về có thể đã nằm trên đĩa nhiều giờ trong khi chờ máy rảnh.
         do {
@@ -246,7 +242,11 @@ import SwiftUI
         do {
             _ = try FileManager.default.replaceItemAt(Bundle.main.bundleURL, withItemAt: fresh)
             try? FileManager.default.removeItem(at: fresh.deletingLastPathComponent())
-            AppDelegate.shared.relaunch()
+            if !AppDelegate.shared.relaunch() {
+                self.fresh = nil
+                step = .failed(tr("Đã cài bản cập nhật nhưng không thể tự mở lại Dockie. Phiên hiện tại vẫn đang mở.",
+                                  "The update installed, but Dockie couldn’t restart. Your current session is still open."))
+            }
         } catch { step = .failed(tr("macOS không cho thay app. Bạn tải bản mới từ trang GitHub rồi chép đè giúp.", "macOS blocked the update. Download the new version from GitHub and replace the app manually.")) }
     }
 }

@@ -7,7 +7,7 @@ enum SpeechEngine: String, CaseIterable, Codable, Sendable {
     var title: String { self == .tinyASR ? "Telegram TinyASR" : "Apple Speech" }
 }
 
-enum SpeechModel: Hashable, Sendable {
+enum SpeechModel: Hashable, Sendable, Codable {
     case tinyASR(TinyASRModel)
     case apple(String)
     case automatic(SpeechEngine)
@@ -122,7 +122,7 @@ struct TranscriptRequest: Hashable, Sendable {
     }
 }
 
-enum TranscriptionFailure: Error, Equatable {
+enum TranscriptionFailure: Error, Equatable, Codable {
     case model, noSpeech, audio, recognition, notInstalled, download
     case unsupportedLanguage(String), missingLanguage(String)
 

@@ -2,7 +2,20 @@ import Foundation
 
 /// Tests/run.sh Tests/UpdaterTests.swift. No network, downloads or installations.
 @main enum UpdaterTests {
+    private static var sample: TranscriptHandoff {
+        TranscriptHandoff(model: .automatic(.tinyASR), detectedModel: .tinyASR(.vi),
+                          text: String(repeating: "Bản chép lời • Text only. \n", count: 40_000),
+                          failure: .recognition)
+    }
+
     @MainActor static func main() throws {
+        if CommandLine.arguments.dropFirst().first == TranscriptHandoff.flag {
+            precondition(CommandLine.arguments.count == 3 && CommandLine.arguments[2] == String(getppid()))
+            let received = try TranscriptHandoff.read(from: .standardInput)
+            let restored = LiveTranscript(restoring: received)
+            precondition(TranscriptHandoff.snapshot(restored) == sample)
+            return
+        }
         let updater = Updater()
         let base = "https://github.com/DoanNguyenTrong/dockie/releases"
         precondition(Updater.releases.absoluteString == base)
@@ -105,9 +118,26 @@ import Foundation
         let live = LiveTranscript(model: .tinyASR(.en), input: AsyncStream { $0.finish() })
         live.stop()
         voice.textResult = live
+        precondition(updater.installBlockedReason == nil && TranscriptHandoff.snapshot(live) == nil)
+        let completed = LiveTranscript(restoring: sample)
+        voice.textResult = completed
+        precondition(updater.installBlockedReason == nil && voice.textResult === completed)
+        let handoff = TranscriptHandoff.snapshot(completed)!
+        let child = try handoff.launch(Bundle.main.executableURL!)
+        child.waitUntilExit()
+        precondition(child.terminationStatus == 0)
+        do {
+            try handoff.launch(URL(fileURLWithPath: "/nonexistent/Dockie"))
+            preconditionFailure("A missing replacement must leave the current session running")
+        } catch {
+            precondition(voice.textResult === completed && completed.text == sample.text)
+        }
+        capture.starting = true
         precondition(updater.installBlockedReason != nil)
+        capture.starting = false
         voice.textResult = nil
-        precondition(updater.installBlockedReason == nil)
+        precondition(updater.installBlockedReason == nil && TranscriptHandoff.snapshot(voice.textResult) == nil)
+        print("Passed finished transcript update, large cross-process handoff and failed restart.")
         // No decoder runs before the two queued jobs are cancelled on the main actor.
         guard let home = ProcessInfo.processInfo.environment["BEN_HOME"] else { fatalError("Use Tests/run.sh") }
         let folder = URL(fileURLWithPath: home)
@@ -119,6 +149,6 @@ import Foundation
         precondition(queue.isBusy && queue.waiting == [second] && updater.installBlockedReason != nil)
         queue.cancel(second)
         queue.cancel(first)
-        print("Passed installation guards for recording, in-memory transcripts and queued work.")
+        print("Passed installation guards for recording and queued work.")
     }
 }

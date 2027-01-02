@@ -8,6 +8,14 @@ import SwiftUI
     private(set) var failure: TranscriptionFailure?
     @ObservationIgnored private var task: Task<Void, Never>?
 
+    /// A finished result has no audio stream or recognizer to restart.
+    init(restoring result: TranscriptHandoff) {
+        model = result.model
+        detectedModel = result.detectedModel
+        text = result.text
+        failure = result.failure
+    }
+
     init(model: SpeechModel, input: AsyncStream<[Float]>) {
         self.model = model
         let (updates, sink) = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingNewest(1))

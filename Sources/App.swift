@@ -10,6 +10,12 @@ import SwiftUI
 enum Main {
     static func main() {
         let a = CommandLine.arguments
+        if a.count >= 3, a[1] == TranscriptHandoff.flag, let previous = pid_t(a[2]), previous > 1 {
+            // Read before waiting. A long transcript can exceed the pipe buffer.
+            guard let result = try? TranscriptHandoff.read(from: .standardInput) else { exit(1) }
+            while getppid() == previous { usleep(50_000) }
+            MainActor.assumeIsolated { Voice.shared.textResult = LiveTranscript(restoring: result) }
+        }
         if let i = a.firstIndex(of: "--guard"), a.count > i + 1, let p = pid_t(a[i + 1]) { SystemDock.runGuard(p) }
         if let i = a.firstIndex(of: "--scene-sheet") { MainActor.assumeIsolated { SceneSheet.write(a[i + 1], Double(a[i + 2])!, a[(i + 3)...].compactMap(ThemeID.init)) }; return }
         if let i = a.firstIndex(of: "--pet-panel") { MainActor.assumeIsolated { SceneSheet.panel(a[i + 1]) }; return }
@@ -231,11 +237,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func dock(at p: NSPoint) -> DockController? { docks.first { $0.dockRect.insetBy(dx: -30, dy: -30).offsetBy(dx: 0, dy: 10).contains(p) } }
     private var relaunching = false
     /// Mở lại app. Bản mới nhận luôn việc giữ Dock macOS nên không trả Dock giữa chừng.
-    func relaunch(_ panel: String? = nil) {
-        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.1; done; open \"$0\" ${2:+--args --panel $2}", Bundle.main.bundlePath, "\(getpid())", panel ?? ""]
-        if ProcessInfo.processInfo.environment["BEN_HOME"] == nil { guard (try? p.run()) != nil else { return } }      // lúc thử thì chỉ thoát, không mở app thật
+    @discardableResult @MainActor func relaunch(_ panel: String? = nil) -> Bool {
+        if ProcessInfo.processInfo.environment["BEN_HOME"] == nil {
+            do {
+                if let result = TranscriptHandoff.snapshot(Voice.shared.textResult) {
+                    guard let executable = Bundle.main.executableURL else { return false }
+                    try result.launch(executable, panel: panel)
+                } else {
+                    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
+                    p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.1; done; open \"$0\" ${2:+--args --panel $2}", Bundle.main.bundlePath, "\(getpid())", panel ?? ""]
+                    try p.run()
+                }
+            } catch { return false }
+        }
         relaunching = true; NSApp.terminate(nil)
+        return true
     }
     func applicationWillTerminate(_ n: Notification) {
         QuickAccess.shared.setEnabled(false)
