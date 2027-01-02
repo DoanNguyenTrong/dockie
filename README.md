@@ -6,9 +6,9 @@ Give the Dock and the macOS **⌘Tab** app switcher different animated themes. R
 
 **[English guide](docs/GETTING-STARTED.md)** · **[Tiếng Việt](#tiếng-việt)** · [Changelog](CHANGELOG.md) · [Project plan](docs/PLAN.md)
 
-## Get Dockie 1.3.1
+## Get Dockie 1.3.2
 
-[Download Dockie for Apple silicon](https://github.com/DoanNguyenTrong/dockie/releases/download/v1.3.1/Dockie-1.3.1.zip) · [Release notes](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.1)
+[Download Dockie for Apple silicon](https://github.com/DoanNguyenTrong/dockie/releases/download/v1.3.2/Dockie-1.3.2.zip) · [Release notes](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.2)
 
 Requires macOS 26 or later. This build uses an Apple Development certificate and has not been notarized. If you already have Dockie, choose **Settings → General → Updates → Check Now**. In-app installation requires a matching signing identity.
 
@@ -93,7 +93,7 @@ Khi bạn mở ứng dụng toàn màn hình, Dockie tự ẩn. Giữ con trỏ 
 
 ## Cài đặt
 
-[Tải Dockie 1.3.1](https://github.com/DoanNguyenTrong/dockie/releases/download/v1.3.1/Dockie-1.3.1.zip) cho máy Mac dùng chip Apple và macOS 26 trở lên. Bản này được ký bằng chứng chỉ Apple Development và chưa được Apple công chứng. Nếu đang dùng Dockie, chọn **Cài đặt → Chung → Cập nhật → Kiểm tra ngay**. Để cài đặt trực tiếp trong ứng dụng, hai bản cần có cùng danh tính ký.
+[Tải Dockie 1.3.2](https://github.com/DoanNguyenTrong/dockie/releases/download/v1.3.2/Dockie-1.3.2.zip) cho máy Mac dùng chip Apple và macOS 26 trở lên. Bản này được ký bằng chứng chỉ Apple Development và chưa được Apple công chứng. Nếu đang dùng Dockie, chọn **Cài đặt → Chung → Cập nhật → Kiểm tra ngay**. Để cài đặt trực tiếp trong ứng dụng, hai bản cần có cùng danh tính ký.
 
 Bạn cũng có thể [tự dựng Dockie](#tự-dựng). Nếu đã dùng Dock Studio, hãy thoát bản cũ trước khi mở Dockie. Lần chạy đầu, Dockie sao chép cấu hình cũ nếu có. Các bản ghi và ảnh cũ vẫn nằm ở thư mục ban đầu.
 

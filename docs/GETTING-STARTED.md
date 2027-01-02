@@ -82,11 +82,11 @@ Add **AI Usage** in **Settings → Widgets** to check usage and reset times thro
 
 ## Updates
 
-Go to **Settings → General → Updates** to choose whether Dockie asks first, installs automatically, or skips checks. You can always use **Check Now**. Dockie checks public, stable [GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases). [Dockie 1.3.1](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.1) is signed with an Apple Development certificate and has not been notarized.
+Go to **Settings → General → Updates** to choose whether Dockie asks first, installs automatically, or skips checks. You can always use **Check Now**. Dockie checks public, stable [GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases). [Dockie 1.3.2](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.2) is signed with an Apple Development certificate and has not been notarized.
 
 Before installing a newer version, Dockie checks the signing identity, bundle identifier and version. If the running copy cannot install updates, Dockie offers a link to the release for manual installation. Installation restarts Dockie. Finish any recording or transcription, then copy and clear any text-only result first.
 
-To prepare a release, run `./build.sh` followed by `./tools/package-update.sh`. Packaging requires a certificate-signed `build/Dockie.app`. Set `SIGN_ID` when building to select the signing identity. The script creates and verifies `build/Dockie-<version>.zip`. Publishing is a separate manual step. Pair a tag such as `v1.3` with `Dockie-1.3.zip`. Three-part versions such as `v1.3.1` pair with `Dockie-1.3.1.zip`.
+To prepare a release, run `./build.sh` followed by `./tools/package-update.sh`. Packaging requires a certificate-signed `build/Dockie.app`. Set `SIGN_ID` when building to select the signing identity. The script creates and verifies `build/Dockie-<version>.zip`. Publishing is a separate manual step. Pair a tag such as `v1.3` with `Dockie-1.3.zip`. Three-part versions such as `v1.3.2` pair with `Dockie-1.3.2.zip`.
 
 ## Transcribe audio
 
