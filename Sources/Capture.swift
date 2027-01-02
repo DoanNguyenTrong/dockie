@@ -3,6 +3,7 @@ import AVFoundation
 import Observation
 import ScreenCaptureKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Nơi cất tệp. Khi thử nghiệm với BEN_HOME thì ghi vào thư mục thử.
 enum Media {
@@ -256,7 +257,7 @@ enum ShotMode { case region, window, full }
             p.terminationHandler = { _ in DispatchQueue.main.async {
                 self.starting = false
                 guard FileManager.default.fileExists(atPath: u.path) else { return }   // bấm Esc
-                if self.cfg.shotCopy, let img = NSImage(contentsOf: u) { let b = NSPasteboard.general; b.clearContents(); b.writeObjects([img]) }
+                if self.cfg.shotCopy { ScreenshotClipboard.copy(u) }
                 self.present()
             } }
             do { try p.run() } catch { self.starting = false; self.error = tr("Không chụp được.", "Couldn’t take a screenshot."); self.present() }
@@ -593,15 +594,7 @@ struct CapturePanel: Seen {
             if c.files.isEmpty { Text(tr("Ảnh và video sẽ nằm trong thư mục Ảnh, mục Dockie.", "Screenshots and videos will be saved in Pictures/Dockie.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
             else {
                 HStack { Text(tr("Gần đây", "Recent")).font(.system(size: 13, weight: .semibold)); Spacer(); Button(tr("Mở Finder", "Open Finder")) { NSWorkspace.shared.open(Media.shots); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 8), count: 4), spacing: 8) {
-                    ForEach(c.files, id: \.self) { u in
-                        Button { NSWorkspace.shared.open(u); Popup.shared.close() } label: {
-                            FileThumb(url: u).frame(width: 78, height: 54).background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                                .overlay(alignment: .bottomTrailing) { if u.pathExtension == "mp4" { Image(systemName: "play.circle.fill").font(.system(size: 15)).foregroundStyle(.white, .black.opacity(0.6)).padding(3) } }
-                        }.buttonStyle(.plain).help(u.lastPathComponent).onDrag { NSItemProvider(object: u as NSURL) }
-                            .contextMenu { Button(tr("Hiện trong Finder", "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([u]) }; Button(tr("Bỏ vào Thùng rác", "Move to Trash")) { c.remove(u) } }
-                    }
-                }
+                RecentCaptures(files: c.files)
             }
         }.frame(width: 336).onAppear { c.reload(); ScreenAccess.shared.missing = !ScreenAccess.shared.granted }
     }
@@ -613,5 +606,86 @@ struct CapturePanel: Seen {
                 Button(action: x.2) { VStack(spacing: 5) { Image(systemName: x.0).font(.system(size: 19)).frame(height: 24); Text(x.1).font(.system(size: 12)) }.frame(maxWidth: .infinity).padding(.vertical, 4) }.buttonStyle(Ghost(pad: 6)).background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityLabel("\(t): \(x.1)")
             } }
         }
+    }
+}
+
+enum ScreenshotClipboard {
+    static func canCopy(_ url: URL) -> Bool {
+        UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true
+    }
+
+    @discardableResult static func copy(_ url: URL, to pasteboard: NSPasteboard = .general) -> Bool {
+        // Validate the original before clearing anything. Quick Look only holds a thumbnail.
+        guard canCopy(url), let data = try? Data(contentsOf: url),
+              let image = NSImage(data: data), image.isValid else { return false }
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects([image]) else { return false }
+        // NSImage supplies TIFF. Also offer the original PNG to apps that prefer it.
+        if url.pathExtension.lowercased() == "png" { pasteboard.setData(data, forType: .png) }
+        return true
+    }
+}
+
+struct RecentCaptures: Seen {
+    let files: [URL]
+    var pasteboard: NSPasteboard = .general
+    var open: (URL) -> Void = { NSWorkspace.shared.open($0); Popup.shared.close() }
+    private struct Feedback {
+        let id = UUID()
+        let url: URL
+        let success: Bool
+    }
+    @State private var feedback: Feedback?
+
+    var seen: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 8), count: 4), spacing: 8) {
+            ForEach(files, id: \.self) { url in
+                let isImage = ScreenshotClipboard.canCopy(url)
+                ZStack(alignment: .topTrailing) {
+                    Button { open(url) } label: {
+                        FileThumb(url: url).frame(width: 78, height: 54)
+                            .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(alignment: .bottomTrailing) {
+                                if url.pathExtension.lowercased() == "mp4" {
+                                    Image(systemName: "play.circle.fill").font(.system(size: 15))
+                                        .foregroundStyle(.white, .black.opacity(0.6)).padding(3)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(url.lastPathComponent)
+                        .onDrag { NSItemProvider(object: url as NSURL) }
+                    if isImage { copyButton(url) }
+                }
+                .contextMenu {
+                    if isImage { Button(tr("Sao chép ảnh", "Copy Image")) { copy(url) } }
+                    Button(tr("Hiện trong Finder", "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                    Button(tr("Bỏ vào Thùng rác", "Move to Trash")) { Capture.shared.remove(url) }
+                }
+            }
+        }.task(id: feedback?.id) {
+            guard feedback != nil else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            if !Task.isCancelled { feedback = nil }
+        }
+    }
+
+    private func copy(_ url: URL) {
+        feedback = Feedback(url: url, success: ScreenshotClipboard.copy(url, to: pasteboard))
+    }
+
+    private func copyButton(_ url: URL) -> some View {
+        let result = feedback?.url == url ? feedback?.success : nil
+        let style: (title: String, symbol: String, tint: Color) = switch result {
+        case true: (tr("Đã chép ảnh", "Image Copied"), "checkmark", Color(hex: 0x167944))
+        case false: (tr("Không thể sao chép ảnh", "Couldn’t Copy Image"), "exclamationmark", Color(hex: 0xB72C26))
+        case nil: (tr("Sao chép ảnh", "Copy Image"), "doc.on.doc", .black.opacity(0.72))
+        }
+        return Button { copy(url) } label: {
+            Image(systemName: style.symbol)
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 22, height: 22).background(style.tint, in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.32), lineWidth: 0.5))
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(style.title).accessibilityLabel("\(style.title), \(url.lastPathComponent)")
     }
 }

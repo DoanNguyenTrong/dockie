@@ -53,6 +53,12 @@ In **Settings → Widgets**, select a workspace. **In Use** follows its dock ord
 
 With the dock enabled, drag a preview to the dock to place it. Drag a widget along the dock to reorder it or off the dock to remove it. The two sections update when you drop the widget. Press Escape to cancel.
 
+## Copy a recent screenshot
+
+Open **Screen Capture** and find the screenshot under **Recent**. Click the copy icon in its upper-right corner to copy the full-resolution image. A green checkmark confirms the copy. This works even when **Copy screenshots to the clipboard** is off.
+
+Click elsewhere on the thumbnail to open it, or drag it to another app as a file.
+
 ## Control media
 
 The **Music** widget is now **Media**. It keeps its position and size in each workspace. Dockie checks which regular apps have an active audio output, including apps outside the music and video categories. It reads process information without recording audio. Short alerts are usually ignored. An app that keeps an output stream open during silence can still appear active.

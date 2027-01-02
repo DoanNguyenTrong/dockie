@@ -2,6 +2,7 @@
 
 ## Dockie 1.3.2
 
+- Trong mục **Gần đây** của tiện ích **Chụp và quay màn hình**, bấm biểu tượng sao chép ở góc trên bên phải ảnh để chép ảnh gốc vào bảng nhớ tạm, kể cả khi đã tắt chế độ tự động chép ảnh.
 - Khi mở nhiều bản của cùng một ứng dụng như Chrome, mỗi bản có một biểu tượng trên dock. Rê chuột lên biểu tượng để xem số thứ tự. Các lệnh chuyển ứng dụng, ẩn và thoát áp dụng riêng cho bản đã chọn.
 - Dockie vẫn giữ một mục ghim cho mỗi ứng dụng và tự phát hiện các bản đang chạy ngay cả khi macOS không báo lúc mở.
 
