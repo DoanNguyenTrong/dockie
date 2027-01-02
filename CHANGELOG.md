@@ -1,5 +1,9 @@
 # Nhật ký cập nhật
 
+## Dockie 1.3.3
+
+- Từ bản này, Dockie cho phép cập nhật ngay khi đã chép lời xong. Bản chép lời tạm vẫn có trong mục **Ghi âm** sau khi cập nhật, không cần sao chép hay xoá trước.
+
 ## [Dockie 1.3.2](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.2) (02/01/2027)
 
 - Trong mục **Gần đây** của tiện ích **Chụp và quay màn hình**, bấm biểu tượng sao chép ở góc trên bên phải ảnh để chép ảnh gốc vào bảng nhớ tạm, kể cả khi đã tắt chế độ tự động chép ảnh.

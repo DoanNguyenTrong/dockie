@@ -45,7 +45,7 @@ For an external monitor, enable **General → Show on all displays**. New instal
 
 The **Media** widget follows audio from apps across your Mac. Hover over the default three-cell widget for playback controls. Click the title or artwork to open the panel, then choose an app or **Automatic** at the top. For apps without direct controls, [macOS routes media keys to the active player](docs/GETTING-STARTED.md#control-media).
 
-For **text only**, turn on **Auto-transcribe** and turn off **Save audio** before starting. **Discard audio** stops a Dockie recording, removes the audio and keeps the live transcript available to copy. Copy temporary text before starting another recording or quitting.
+For **text only**, turn on **Auto-transcribe** and turn off **Save audio** before starting. **Discard audio** stops a Dockie recording, removes the audio and keeps the live transcript available to copy. Dockie keeps the text through in-app updates starting with 1.3.3. Copy it before starting another recording or quitting manually.
 
 Dockie checks [stable GitHub releases](https://github.com/DoanNguyenTrong/dockie/releases) for signed updates. Choose **Ask First**, **Update Automatically** or **Don’t Check** under **General → Updates**. Development commits are available by building from source.
 
@@ -77,7 +77,7 @@ Dockie mang phong cảnh, tiện ích và thú nuôi lên thanh dock. Bạn có 
 - **Tiện ích** — Mục **Đang dùng** theo thứ tự trên dock của không gian hiện tại. Mục **Có thể thêm** chứa các tiện ích còn lại. Bấm **Thêm** hoặc **Bỏ** để chuyển tiện ích giữa hai mục.
 - **Ghi âm** — Trong **Cài đặt → Ghi âm**, chọn mô hình và ngôn ngữ nói. Telegram TinyASR có sẵn tiếng Việt, Anh, Tây Ban Nha, Ý và Bồ Đào Nha. Apple Speech dùng các ngôn ngữ macOS hỗ trợ. Chọn **Tải về** nếu máy chưa có ngôn ngữ đó.
 - **Tự nhận diện** — Chọn **Ngôn ngữ → Tự nhận diện** ngay trong bảng ghi âm. Dockie dùng vài giây lời nói đầu tiên để chọn một ngôn ngữ cho cả bản ghi. TinyASR có sẵn tiếng Việt và tiếng Anh. Apple Speech cần ngôn ngữ đã cài trên máy.
-- **Chỉ lấy văn bản** — Bật **Tự chép lời** rồi tắt **Lưu âm thanh** để không tạo tệp ghi âm. Khi đang ghi bằng Dockie, bấm **Bỏ âm thanh** để dừng và xoá tệp đang ghi. Nếu đã bật chép lời, hãy sao chép văn bản trước khi ghi lần nữa hoặc thoát.
+- **Chỉ lấy văn bản** — Bật **Tự chép lời** rồi tắt **Lưu âm thanh** để không tạo tệp ghi âm. Khi đang ghi bằng Dockie, bấm **Bỏ âm thanh** để dừng và xoá tệp đang ghi. Từ bản 1.3.3, văn bản vẫn còn sau khi cập nhật trong ứng dụng. Hãy sao chép văn bản trước khi ghi lần nữa hoặc tự thoát Dockie.
 - **Chép lời** — Bật **Tự chép lời** để xem và sao chép văn bản ngay khi đang ghi. Khi dừng, Dockie giữ bản nháp trong lúc xử lý toàn bộ tệp âm thanh. Bấm biểu tượng văn bản cạnh bản ghi để xem lại. Dockie sẽ tự ghi khi bật tuỳ chọn này vì không đọc được bản ghi do Voice Memos lưu. Tệp âm thanh và văn bản theo từng mô hình nằm ở `~/Music/Dockie`. Có thể đổi mô hình rồi chép lại cùng một bản ghi.
 
 ## Có gì trong app
