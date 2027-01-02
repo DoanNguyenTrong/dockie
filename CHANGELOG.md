@@ -1,5 +1,10 @@
 # Nhật ký cập nhật
 
+## Dockie 1.3.2
+
+- Khi mở nhiều bản của cùng một ứng dụng như Chrome, mỗi bản có một biểu tượng trên dock. Rê chuột lên biểu tượng để xem số thứ tự. Các lệnh chuyển ứng dụng, ẩn và thoát áp dụng riêng cho bản đã chọn.
+- Dockie vẫn giữ một mục ghim cho mỗi ứng dụng và tự phát hiện các bản đang chạy ngay cả khi macOS không báo lúc mở.
+
 ## [Dockie 1.3.1](https://github.com/DoanNguyenTrong/dockie/releases/tag/v1.3.1) (31/12/2026)
 
 - Biểu tượng mới của Dockie có chữ D màu trắng trên nền xanh, nằm giữa hai ô ứng dụng màu cam và xanh ngọc.
